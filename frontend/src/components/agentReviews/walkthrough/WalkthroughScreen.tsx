@@ -13,17 +13,16 @@ import { MarkdownLinks } from "../../markdownLinks"
 import { Chip } from "../reviewChips"
 import { latestRound } from "../roundModel"
 import { CodeStage } from "./CodeStage"
-import { RouteStrip } from "./RouteStrip"
+import { RouteProgress } from "./RouteProgress"
 import { StoryStep } from "./StoryStep"
 import { useWalkthroughAssets } from "./useWalkthroughAssets"
+import { useStoryScroll } from "./useStoryScroll"
 import { useWalkthroughFiles } from "./useWalkthroughFiles"
 import {
-  activeIndex,
   driftCounts,
   isOpenQuestion,
   linkSteps,
   questionsByStep,
-  stageKey,
   startIndex,
   stepOfHref,
   toMarkdown,
@@ -33,11 +32,15 @@ import {
 // of docs/prototypes/walkthroughs-v1.html, owner: "This is very good. You
 // can build it and release it."). The agent's story on the left, read by
 // scrolling; the code stage on the right holds still while a step is read
-// and moves when the next takes over; the route strip shows where you are.
+// and moves when the next takes over; a progress line shows where you are.
 // Under 1100 px the story becomes a notebook: each step carries its own code.
+//
+// v0.23.2, owner: "I don't need to click on the one at the top. It can be
+// read-only. I would prefer to click on the steps on the left." The steps of
+// the story are the navigation (StoryStep), the top is a read-only progress
+// line (RouteProgress), and the scrolling is useStoryScroll's.
 
 const NOTEBOOK_PX = 1100
-const SETTLE_MS = 140
 const POSITION_MS = 800
 
 export function WalkthroughScreen({
@@ -59,8 +62,6 @@ export function WalkthroughScreen({
   const { files, tokens } = useWalkthroughFiles(engine, session.id, walk)
   const assets = useWalkthroughAssets(engine, session.id, walk)
   const questions = useMemo(() => questionsByStep(session.comments), [session.comments])
-  const [reading, setReading] = useState(() => startIndex(walk))
-  const [staged, setStaged] = useState(reading)
   const [hot, setHot] = useState<number | null>(null)
   const [asking, setAsking] = useState<string | null>(null)
   const [notebook, setNotebook] = useState(false)
@@ -69,6 +70,8 @@ export function WalkthroughScreen({
   const screen = useRef<HTMLDivElement | null>(null)
   const story = useRef<HTMLDivElement | null>(null)
   const stepEls = useRef(new Map<string, HTMLDivElement>())
+  const [start] = useState(() => startIndex(walk))
+  const { reading, staged, go, stepBy, onScroll, onGrab } = useStoryScroll(steps, story, stepEls, start)
   const drift = driftCounts(steps)
   const waiting = [...questions.values()].flat().filter(isOpenQuestion).length
 
@@ -83,55 +86,6 @@ export function WalkthroughScreen({
     return () => ro.disconnect()
   }, [])
 
-  // Where a key or a link sent the story, until scrolling gets there: a
-  // second J during a smooth scroll goes one further, not back to the same.
-  const aim = useRef<number | null>(null)
-  const go = useCallback(
-    (id: string, smooth = true) => {
-      aim.current = steps.findIndex((s) => s.id === id)
-      const el = stepEls.current.get(id)
-      const box = story.current
-      if (!el || !box) return
-      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-      box.scrollTo({
-        top: Math.max(0, el.offsetTop - box.clientHeight * 0.12),
-        behavior: smooth && !reduced ? "smooth" : "auto",
-      })
-    },
-    [steps],
-  )
-
-  // Open where the owner stopped.
-  const opened = useRef(false)
-  useLayoutEffect(() => {
-    if (opened.current || steps.length === 0) return
-    opened.current = true
-    const at = startIndex(walk)
-    if (at > 0) go(steps[at].id, false)
-  }, [go, steps, walk])
-
-  const onScroll = () => {
-    const box = story.current
-    if (!box) return
-    const tops = steps.map((s) => stepEls.current.get(s.id)?.offsetTop ?? 0)
-    const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4
-    const now = atEnd ? steps.length - 1 : activeIndex(tops, box.scrollTop, box.clientHeight)
-    if (now === aim.current) aim.current = null
-    setReading(now)
-  }
-
-  // The stage follows the story: at once within the same file (it scrolls),
-  // after scrolling settles when the stage changes what it shows.
-  useEffect(() => {
-    if (reading === staged || !steps[reading]) return
-    const same = steps[staged] && stageKey(steps[staged]) === stageKey(steps[reading])
-    if (same) {
-      setStaged(reading)
-      return
-    }
-    const t = window.setTimeout(() => setStaged(reading), SETTLE_MS)
-    return () => window.clearTimeout(t)
-  }, [reading, staged, steps])
   useEffect(() => setHot(null), [staged])
 
   // Remember where the owner is; the last step marks the walkthrough read.
@@ -170,13 +124,9 @@ export function WalkthroughScreen({
       if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)) return
       if (e.ctrlKey || e.altKey || e.metaKey) return
       const k = e.key.toLowerCase()
-      const step = (d: number) => {
-        const n = Math.min(steps.length - 1, Math.max(0, (aim.current ?? reading) + d))
-        if (steps[n]) go(steps[n].id)
-      }
       if (e.key === "Escape") onBack()
-      else if (k === "j" || (e.key === " " && !e.shiftKey)) step(1)
-      else if (k === "k" || (e.key === " " && e.shiftKey)) step(-1)
+      else if (k === "j" || (e.key === " " && !e.shiftKey)) stepBy(1)
+      else if (k === "k" || (e.key === " " && e.shiftKey)) stepBy(-1)
       else if (k === "q" && open && steps[reading]) setAsking(steps[reading].id)
       else return
       e.preventDefault()
@@ -279,7 +229,7 @@ export function WalkthroughScreen({
             </Typography>
           )}
           <Box sx={{ borderTop: 1, borderColor: "divider", mt: 0.75 }}>
-            <RouteStrip steps={steps} index={reading} questions={questions} onGo={go} />
+            <RouteProgress steps={steps} index={reading} questions={questions} />
           </Box>
         </Box>
         <Box
@@ -295,14 +245,27 @@ export function WalkthroughScreen({
             ref={story}
             data-testid="walkthrough-story"
             onScroll={onScroll}
-            sx={{ ...paneSx, position: "relative", overflow: "auto", minHeight: 0, scrollbarWidth: "thin" }}
+            onWheel={onGrab}
+            onTouchStart={onGrab}
+            onPointerDown={onGrab}
+            sx={{
+              ...paneSx,
+              position: "relative",
+              overflow: "auto",
+              minHeight: 0,
+              scrollbarWidth: "thin",
+              // A step's tint and number never shift when the scrollbar comes and goes.
+              scrollbarGutter: "stable",
+              overflowAnchor: "none",
+            }}
           >
             <Box
               data-testid="walkthrough-intro"
               sx={{
                 px: 2.5,
                 pt: 2.25,
-                pb: 1.5,
+                pb: 1.75,
+                mb: 0.5,
                 borderBottom: 1,
                 borderColor: "divider",
                 maxWidth: notebook ? 860 : undefined,
@@ -355,7 +318,7 @@ export function WalkthroughScreen({
               ))}
               <Box
                 data-testid="walkthrough-end"
-                sx={{ px: 5, py: 3, color: "text.secondary", fontSize: 13, minHeight: notebook ? 0 : "55vh" }}
+                sx={{ px: 6.5, py: 2.5, color: "text.secondary", fontSize: 13, minHeight: notebook ? 0 : "70vh" }}
               >
                 {open && !walk.done
                   ? `${session.agent ?? "The agent"} is still adding steps.`

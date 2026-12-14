@@ -5,7 +5,8 @@ walkthrough**: a story of steps, each lighting real lines of a file read
 from git at one commit, with the agent's explanation beside them. The owner
 reads it in PowerGit like an article: the story scrolls on the left, the
 code stage on the right holds the lit lines still while a step is read and
-moves when the next step takes over. A route strip shows where they are.
+moves when the next step takes over. They move by clicking the steps; a
+progress line at the top shows where they are.
 They ask about any step; the question reaches the agent on the board, and
 the answer shows under that step.
 
@@ -117,7 +118,8 @@ the owner starts reading.
 - The inbox row says *Walkthrough*, its step count, and *still writing*
   while `done` is false.
 - The story, the code stage (file, lit lines, numbered callouts; a call's
-  request and responses; the route), and the route strip. J / K or Space
+  request and responses; the route), and the progress line. A click on a
+  step goes to it; J / K or Space
   move a step, Q asks about the step being read, Esc goes back.
 - Below 1100 px the story becomes a notebook: each step carries its code.
 - Drift: a step whose lit lines moved since `at_sha` says where they are at

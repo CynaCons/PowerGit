@@ -10,7 +10,8 @@ of calls." On the design: "This is very good. You can build it and release
 it."
 
 Prototype and review: `docs/prototypes/walkthroughs-v1.html` (layout A,
-story column with a sticky code stage and a route strip; layout B, the
+story column with a sticky code stage and a route strip, since v0.23.2 a
+read-only progress line; layout B, the
 notebook, is what narrow windows get).
 
 ## What it is
@@ -41,13 +42,23 @@ note get saved?") with steps that follow the code in the order it runs.
 ## Reader
 
 - Header: title, step count, *still writing*, questions waiting, drift
-  counts, *Copy as Markdown*, then the route strip (steps grouped by actor,
-  folder or recap; open questions dotted).
-- Story column: the question and the answer, then the steps. The step being
-  read is the last whose top is above a line 30 % down the column.
-- Code stage: within one file it scrolls the new lit lines to the upper
-  middle; a new file, a call or the route crossfades in after scrolling
-  settles (140 ms), so a fast flick never flashes intermediate files.
+  counts, *Copy as Markdown*, then a read-only progress line (since v0.23.2,
+  owner: "I don't need to click on the one at the top. It can be read-only.
+  I would prefer to click on the steps on the left"): "Step n of N", one
+  thin segment per step grouped by actor, read ones faded, open questions
+  dotted amber. Nothing in it is clickable.
+- Story column: the question and the answer, then the steps. The steps are
+  the navigation: a click on a step (or Enter on its heading, J / K, a step
+  link) makes it the active step at once and glides the story there, so
+  the stage goes straight to it. While scrolling, the active step is the
+  last whose top is above a line 30 % down the column, with 28 px of
+  hysteresis and one measurement per frame, so it never flickers on a
+  boundary. Wheel, touch or a press cancels a glide.
+- Code stage: within one file it glides the new lit lines to the upper
+  middle and the highlight moves with them; a new file, a call or the
+  route crossfades over a still copy of the outgoing view (240 ms) after
+  scrolling settles (140 ms), so a fast flick never flashes intermediate
+  files. One easing curve and duration set (motion.ts) for everything.
   Lit lines are tinted with a bar and wrap; the rest dims. Callout bubbles
   sit in the gutter, and hovering a callout lights its line.
 - Calls are labelled *Reported by <agent>* with their source; the export

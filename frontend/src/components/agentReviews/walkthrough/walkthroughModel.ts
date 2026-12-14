@@ -31,6 +31,20 @@ export function activeIndex(tops: number[], scrollTop: number, height: number): 
   return best
 }
 
+/**
+ * v0.23.2, owner: "Right now, scrolling is a bit messy." The step being read,
+ * but reluctant to change: with the reading line resting on a boundary, a
+ * pixel of scroll either way used to flip the active step (and the stage with
+ * it). The step now changes only once the line is `slack` px past the
+ * boundary, in either direction.
+ */
+export function steadyIndex(tops: number[], scrollTop: number, height: number, current: number, slack = 28): number {
+  const forward = activeIndex(tops, scrollTop - slack, height)
+  if (forward > current) return forward
+  const back = activeIndex(tops, scrollTop + slack, height)
+  return back < current ? back : current
+}
+
 /** What the code stage shows for a step: a file, a call, or the route. Changing it crossfades the stage. */
 export const stageKey = (s: WalkthroughStep) =>
   s.kind === "code" && s.file
@@ -96,7 +110,7 @@ export function routeGroups(steps: WalkthroughStep[]): RouteGroup[] {
   return groups
 }
 
-/** The short name a step wears in the route strip. */
+/** The short name a step wears on the stage and in the progress line. */
 export function shortName(s: WalkthroughStep): string {
   if (s.kind === "code" && s.file) return s.file.slice(s.file.lastIndexOf("/") + 1)
   if (s.kind === "call") return s.edge?.label ?? "Example call"

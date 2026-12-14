@@ -1,12 +1,13 @@
 import Box from "@mui/material/Box"
 import Typography from "@mui/material/Typography"
-import { useLayoutEffect, useRef } from "react"
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react"
 import type { Walkthrough, WalkthroughFile } from "../../../engine"
 import type { Token } from "../../../highlight"
 import { paneSx } from "../../../theme/panels"
 import { Chip } from "../reviewChips"
 import { CodeLines } from "./CodeLines"
 import { HtmlView, ImageView } from "./MediaViews"
+import { EASE, FADE_MS, glide, reducedMotion } from "./motion"
 import { CallView, RouteView } from "./StageViews"
 import { focusSpan, shortName, shownLines, stageKey } from "./walkthroughModel"
 
@@ -14,6 +15,63 @@ import { focusSpan, shortName, shownLines, stageKey } from "./walkthroughModel"
 // read and moves only when the next one takes over: within a file the code
 // scrolls to the new lit lines; a new file (or a call, or the route) fades in.
 // The screen decides when (after scrolling settles); this draws it.
+//
+// v0.23.2, owner: "maybe better animation for the transitioning between the
+// screens." The stage used to drop what it showed and fade the next thing in
+// from nothing, which read as a flash. It now crossfades: what was showing
+// stays underneath, as a still copy, while the next fades in over it. Within
+// a file the code glides to the new lit lines on the story's own easing.
+
+/** Attributes a still copy must not keep: tests and scripts find the live stage by them. */
+const LIVE = ["data-testid", "data-line", "data-step", "data-lit", "id"]
+
+/** A still copy of what the stage showed, and a function that gives it the scroll position it had. */
+function stillCopy(node: HTMLElement): [HTMLElement, () => void] {
+  const copy = node.cloneNode(true) as HTMLElement
+  const from = [node, ...node.querySelectorAll<HTMLElement>("*")]
+  const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")]
+  const scrolls: [HTMLElement, number, number][] = []
+  from.forEach((el, i) => {
+    if (el.scrollTop || el.scrollLeft) scrolls.push([to[i], el.scrollTop, el.scrollLeft])
+  })
+  for (const el of to) for (const name of LIVE) el.removeAttribute(name)
+  copy.style.animation = "none"
+  copy.inert = true
+  // Scroll offsets are not cloned; they apply once the copy is in the page.
+  const settle = () => {
+    for (const [el, top, left] of scrolls) {
+      el.scrollTop = top
+      el.scrollLeft = left
+    }
+  }
+  return [copy, settle]
+}
+
+/** What the stage shows now. It fades in; on its way out it hands itself to `onLeave`. */
+function Layer({ onLeave, children }: { onLeave: (node: HTMLElement) => void; children: ReactNode }) {
+  const el = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    const node = el.current
+    return () => {
+      if (node) onLeave(node)
+    }
+  }, [onLeave])
+  return (
+    <Box
+      ref={el}
+      sx={{
+        position: "absolute",
+        inset: 0,
+        bgcolor: "var(--pg-code-bg)",
+        animation: `pgWalkIn ${FADE_MS}ms ${EASE}`,
+        "@keyframes pgWalkIn": { from: { opacity: 0 }, to: { opacity: 1 } },
+        "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+      }}
+    >
+      {children}
+    </Box>
+  )
+}
 
 export function PathLabel({ path }: { path: string }) {
   const cut = path.lastIndexOf("/") + 1
@@ -89,9 +147,26 @@ export function CodeStage({
   const previous = walk.steps[index - 1]
   const shown = step ? shownLines(step, files) : null
 
-  // Bring the lit lines to the upper middle of the stage, smoothly unless the
-  // file just changed (its body fades in already) or motion is reduced.
+  // The layer on its way out leaves a still copy under the one fading in.
+  const under = useRef<HTMLDivElement | null>(null)
+  const leave = useCallback((node: HTMLElement) => {
+    const host = under.current
+    if (!host || !host.isConnected || reducedMotion()) return
+    // Copied now, while it still has its scroll position; shown only if it
+    // really left (React's development double-mount cleans up a layer that stays).
+    const [copy, settle] = stillCopy(node)
+    queueMicrotask(() => {
+      if (node.isConnected || !host.isConnected) return
+      host.replaceChildren(copy)
+      settle()
+      window.setTimeout(() => copy.remove(), FADE_MS + 60)
+    })
+  }, [])
+
+  // Bring the lit lines to the upper middle of the stage: gliding within a
+  // file, at once when the file just changed (its layer fades in already).
   const lastKey = useRef<string | null>(null)
+  const stop = useRef<(() => void) | null>(null)
   useLayoutEffect(() => {
     const box = code.current
     const span = step ? focusSpan(step) : null
@@ -101,10 +176,12 @@ export function CodeStage({
     if (!a || !b) return
     const height = b.offsetTop + b.offsetHeight - a.offsetTop
     const top = Math.max(0, a.offsetTop - Math.max(24, (box.clientHeight - height) / 2.6))
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    box.scrollTo({ top, behavior: lastKey.current === key && !reduced ? "smooth" : "auto" })
+    stop.current?.()
+    if (lastKey.current === key) stop.current = glide(box, top)
+    else box.scrollTop = top
     lastKey.current = key
   }, [step, key])
+  useLayoutEffect(() => () => stop.current?.(), [])
 
   if (!step) return <Box sx={{ ...paneSx }} />
   const fromOther = previous?.file && step.file && previous.file !== step.file
@@ -155,47 +232,37 @@ export function CodeStage({
           </Typography>
         )}
       </Box>
-      <Box
-        key={key}
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          position: "relative",
-          animation: "pgWalkIn 160ms ease-out",
-          "@keyframes pgWalkIn": {
-            from: { opacity: 0, transform: "translateY(4px)" },
-            to: { opacity: 1, transform: "none" },
-          },
-          "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-        }}
-      >
-        {step.kind === "code" && shown ? (
-          <CodeLines
-            ref={code}
-            step={step}
-            shown={shown}
-            tokens={tokens.get(step.file!) ?? null}
-            hot={hot}
-            onHot={onHot}
-            scroll
-          />
-        ) : step.kind === "call" || step.kind === "output" ? (
-          <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
-            <CallView key={step.id} step={step} agent={agent} />
-          </Box>
-        ) : step.kind === "image" || step.kind === "html" ? (
-          <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
-            {step.kind === "image" ? (
-              <ImageView step={step} src={step.image ? (assets.get(step.image.asset) ?? null) : null} fill />
-            ) : (
-              <HtmlView step={step} fill />
-            )}
-          </Box>
-        ) : (
-          <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
-            <RouteView walk={walk} onGo={onGo} />
-          </Box>
-        )}
+      <Box sx={{ flex: 1, minHeight: 0, position: "relative", bgcolor: "var(--pg-code-bg)" }}>
+        <Box ref={under} aria-hidden sx={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
+        <Layer key={key} onLeave={leave}>
+          {step.kind === "code" && shown ? (
+            <CodeLines
+              ref={code}
+              step={step}
+              shown={shown}
+              tokens={tokens.get(step.file!) ?? null}
+              hot={hot}
+              onHot={onHot}
+              scroll
+            />
+          ) : step.kind === "call" || step.kind === "output" ? (
+            <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
+              <CallView key={step.id} step={step} agent={agent} />
+            </Box>
+          ) : step.kind === "image" || step.kind === "html" ? (
+            <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
+              {step.kind === "image" ? (
+                <ImageView step={step} src={step.image ? (assets.get(step.image.asset) ?? null) : null} fill />
+              ) : (
+                <HtmlView step={step} fill />
+              )}
+            </Box>
+          ) : (
+            <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
+              <RouteView walk={walk} onGo={onGo} />
+            </Box>
+          )}
+        </Layer>
       </Box>
     </Box>
   )
