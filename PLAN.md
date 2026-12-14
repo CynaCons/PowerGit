@@ -1259,7 +1259,7 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Steps on the left navigate; the top becomes a read-only progress line. [agent: claude]
 - [x] Gliding scroll with hysteresis; stage crossfades; highlight moves within a file. [agent: claude]
 - [x] Gate: engine suite, unit, lint, walkthrough + shell e2e, light and dark look. [agent: claude]
-- [ ] Release v0.23.2. [agent: claude]
+- [x] Release v0.23.2. [agent: claude]
 - [ ] Owner ticks: walkthroughs read smoothly and steps are clicked on the left. [agent: claude]
 
 ## Backlog
