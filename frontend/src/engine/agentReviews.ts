@@ -7,6 +7,7 @@ import type {
   AgentReviewThread,
   BoardMessage,
   DiffDto,
+  WalkthroughFiles,
 } from "./types"
 
 async function json<T>(res: Response): Promise<T> {
@@ -124,3 +125,19 @@ export const recheckBranchPlan = (engine: EngineClient, id: string) =>
   engine
     .request(`${engine.repoPath()}/branch-plans/${encodeURIComponent(id)}/recheck`, post({}), { timeoutMs: 0 })
     .then(json<AgentReview>)
+
+// v0.23.0: walkthroughs (GitHost.Walkthroughs.cs). Read with getAgentReview;
+// these are the owner's moves and the files the reader shows.
+const walk = (engine: EngineClient, id: string) => `${engine.repoPath()}/walkthroughs/${encodeURIComponent(id)}`
+
+/** The text of every file the walkthrough's code steps show, at its pinned commit. */
+export const walkthroughFiles = (engine: EngineClient, id: string, signal?: AbortSignal) =>
+  engine.request(`${walk(engine, id)}/files`, {}, { signal }).then(json<WalkthroughFiles>)
+
+/** The owner's question on a step: posted on the board at once, answered under the step. */
+export const askWalkthrough = (engine: EngineClient, id: string, step: string, body: string) =>
+  engine.request(`${walk(engine, id)}/questions`, post({ step, body })).then(json<AgentReviewThread>)
+
+/** Where the owner is; reaching the last step marks it read. */
+export const setWalkthroughPosition = (engine: EngineClient, id: string, step: string) =>
+  engine.request(`${walk(engine, id)}/position`, post({ step })).then(json<AgentReview>)

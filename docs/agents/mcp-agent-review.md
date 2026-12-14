@@ -132,6 +132,10 @@ What each check means:
 
 The loop is the review's: comments on steps come on the board as `cN · step n` and with the round when it is sent (`Round n sent · plan …`, one line per comment); answer with `cN: …` or `replies` on revise. After `Approved · plan … · run steps 1 to N`, run the steps with git in order; `branch_plan_get` shows them `done` as the refs move. If the owner's repository moves while the plan waits (`moved` is not empty), PowerGit offers to check it again.
 
+## Walkthroughs
+
+Since v0.23.0 an agent can show the owner how a feature works: a guided walkthrough is a story of steps, each lighting real lines of a file read from git at one commit, with the agent's explanation beside them, plus example calls and a recap of the route. It is for understanding code, not for approving a change. See [mcp-walkthroughs.md](mcp-walkthroughs.md) for the tools, the step shape and how to write a good one.
+
 ## Reviewing beside the owner
 
 Since v0.21.14 other agents can review a round alongside the owner, so a review mixes agents and the owner on the same changes. A reviewer agent:
