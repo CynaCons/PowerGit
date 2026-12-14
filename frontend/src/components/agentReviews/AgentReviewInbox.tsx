@@ -187,11 +187,12 @@ export function AgentReviewInbox({
                 </Box>
                 <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
                   {[
-                    // v0.22.0: a branch plan counts its steps.
-                    s.kind === "plan" ? "Branch plan" : null,
+                    // v0.22.0: a branch plan counts its steps; v0.23.0: so does a walkthrough.
+                    s.kind === "plan" ? "Branch plan" : s.kind === "walkthrough" ? "Walkthrough" : null,
                     s.agent ?? "unknown agent",
                     s.branch,
-                    s.kind === "plan"
+                    s.writing ? "still writing" : null,
+                    s.kind === "plan" || s.kind === "walkthrough"
                       ? `${s.fileCount} step${s.fileCount === 1 ? "" : "s"}`
                       : `${s.fileCount} file${s.fileCount === 1 ? "" : "s"}`,
                   ]

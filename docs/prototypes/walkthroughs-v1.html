@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PowerGit walkthroughs design</title>
+<meta name="claude:search" content="Design and plan for guided code walkthroughs in PowerGit, a desktop git client: an agent prepares a scrollable story of real code snippets with explanations, highlighted lines, a route through the flow and example calls. The page holds a working prototype in light and dark, the analysis of what makes the feature good, the MCP and data model, a phased build plan and an independent review. Similar to CodeTour or scrollytelling code explainers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--pdesk:light-dark(#e3e7ee,#0a0e13);--ppanel:light-dark(#ffffff,#182029);--pink:light-dark(#101827,#edf0f5);--pmeta:light-dark(#5b6778,#b0bbc9);--prule:light-dark(#d6dce5,#384354);--pblue:light-dark(#1553c9,#5b94f7);--pviolet:light-dark(#7c3aed,#a78bfa);--pamber:light-dark(#b7791f,#e0a83a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pdesk);color:var(--pink);font:16px/1.55 "Segoe UI",Ubuntu,system-ui,-apple-system,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+a{color:var(--pblue)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 20px}
+header.top{padding:28px 0 18px}
+header.top h1{font-size:clamp(30px,4vw,44px);line-height:1.08;margin:0 0 10px;font-weight:600;letter-spacing:-.01em}
+header.top p{margin:0;max-width:78ch;color:var(--pmeta);font-size:17px}
+header.top p b{color:var(--pink);font-weight:600}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:18px 0 12px}
+.seg{display:inline-flex;background:var(--ppanel);border:1px solid var(--prule);border-radius:8px;padding:3px;gap:2px}
+.seg button{font:inherit;font-size:14px;border:0;background:none;color:var(--pmeta);padding:8px 13px;border-radius:6px;cursor:pointer;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--pblue);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--pblue);outline-offset:2px}
+.hint{font-size:13px;color:var(--pmeta)}
+.kbd{font:12px "Fira Code",monospace;border:1px solid var(--prule);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--ppanel)}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--pdesk);border-bottom:1px solid var(--prule);display:flex;gap:4px;overflow-x:auto;padding:8px 20px;white-space:nowrap}
+nav.toc a{flex:none;font-size:14px;text-decoration:none;color:var(--pmeta);padding:6px 10px;border-radius:6px}
+nav.toc a:hover{background:var(--ppanel);color:var(--pink)}
+@media(min-width:900px){nav.toc{position:sticky}}
+section.doc{background:var(--ppanel);border-top:1px solid var(--prule);padding:40px 0 48px}
+section.doc+section.doc{border-top:1px solid var(--prule)}
+section.doc h2{font-size:clamp(24px,3vw,32px);line-height:1.12;margin:0 0 8px;font-weight:600}
+section.doc h3{font-size:18px;margin:26px 0 6px;font-weight:600}
+section.doc p.lead{color:var(--pmeta);max-width:76ch;margin:0 0 22px;font-size:17px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px 28px}
+.pt{border-top:2px solid var(--pblue);padding-top:12px}
+.pt h3{margin:0 0 6px}
+.pt p{margin:0;color:var(--pmeta);font-size:15.5px}
+.pt p code,.doc li code,.doc p code,.doc td code{font:13.5px "Fira Code",monospace;background:var(--pdesk);padding:1px 5px;border-radius:4px;color:var(--pink)}
+.doc ul,.doc ol{padding-left:22px;max-width:86ch}.doc li{margin:5px 0}
+pre.blk{font:13px/1.6 "Fira Code",monospace;background:var(--pdesk);border:1px solid var(--prule);border-radius:8px;padding:14px 16px;margin:10px 0 0}
+.phases{display:grid;gap:0;margin-top:8px}
+.ph{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--prule)}
+.ph .v{font:600 15px "Fira Code",monospace;color:var(--pblue)}
+.ph h3{margin:0 0 4px;font-size:17px}
+.ph p{margin:0;color:var(--pmeta);font-size:15px}
+.ph .tests{font-size:13.5px;margin-top:6px;color:var(--pmeta)}
+@media(max-width:600px){.ph{grid-template-columns:1fr;gap:4px}}
+table.t{border-collapse:collapse;width:100%;font-size:15px}
+table.t th,table.t td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--prule);vertical-align:top}
+table.t th{font-weight:600;font-size:13.5px;color:var(--pmeta)}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.dec div{border:1px solid var(--prule);border-radius:10px;padding:14px 16px;background:var(--pdesk)}
+.dec b{display:block;margin-bottom:4px}
+.dec span{font-size:14.5px;color:var(--pmeta)}
+.rv li b{font-weight:600}
+.tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--pdesk);color:var(--pmeta);white-space:nowrap}
+.tag.fix{color:var(--pblue)}.tag.keep{color:var(--pamber)}
+footer{padding:26px 0 40px;color:var(--pmeta);font-size:13.5px}
+
+/* ============ the prototype: PowerGit tokens (frontend/src/theme/tokens.ts) ============ */
+.pg{--surface:#ffffff;--desk:#e3e7ee;--sunken:#f6f8fb;--well:#e8ecf1;--codebg:#ffffff;--text:#101827;--text2:#334155;--meta:#5b6778;--dis:#64748b;--border:#d6dce5;--bsoft:#e6eaf0;--bstrong:#bcc5d1;--primary:#1553c9;--onp:#ffffff;--sel:#dbeafe;--selb:#2563eb;--hover:rgba(37,99,235,.08);--shadow:0 1px 2px rgba(16,24,39,.07);--agent:#7c3aed;--agentbg:rgba(124,58,237,.08);--todo:#b7791f;--todobg:rgba(183,121,31,.10);--accept:#047857;--acceptbg:rgba(5,150,105,.10);--focusbg:rgba(21,83,201,.075);--focusbar:#1553c9;--hot:rgba(124,58,237,.13);
+--kw:#0000ff;--ctl:#af00db;--str:#a31515;--num:#098658;--com:#008000;--fn:#795e26;--ty:#267f99;--var:#001080;--tagc:#800000;--attr:#e50000;
+font:13px/1.5 "Segoe UI",Ubuntu,system-ui,-apple-system,sans-serif;color:var(--text);background:var(--desk);border-radius:10px;overflow:hidden;border:1px solid var(--bstrong);box-shadow:0 18px 50px rgba(16,24,39,.16);display:flex;flex-direction:column;height:min(780px,calc(100vh - 40px));min-height:560px;outline:none}
+.pg[data-mode=dark]{--surface:#182029;--desk:#0a0e13;--sunken:#141b23;--well:#0e1318;--codebg:#141a21;--text:#edf0f5;--text2:#c6ccd5;--meta:#b0bbc9;--dis:#8f98a5;--border:#384354;--bsoft:#2d3744;--bstrong:#526075;--primary:#5b94f7;--onp:#0b1220;--sel:#23477a;--selb:#7ab4ff;--hover:rgba(160,185,220,.07);--shadow:0 1px 2px rgba(0,0,0,.35);--agent:#a78bfa;--agentbg:rgba(167,139,250,.14);--todo:#e0a83a;--todobg:rgba(224,168,58,.12);--accept:#34d399;--acceptbg:rgba(52,211,153,.14);--focusbg:rgba(91,148,247,.12);--focusbar:#7ab4ff;--hot:rgba(167,139,250,.2);
+--kw:#569cd6;--ctl:#c586c0;--str:#ce9178;--num:#b5cea8;--com:#6a9955;--fn:#dcdcaa;--ty:#4ec9b0;--var:#9cdcfe;--tagc:#569cd6;--attr:#9cdcfe;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.pg button{font:inherit;color:inherit}
+.pg .mono,.pg code,.code,.blk pre,.nbcode .lines{font-family:"Fira Code",ui-monospace,Consolas,monospace;font-variant-ligatures:none}
+.tstrip{height:34px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+.tstrip .brand{font-weight:600;font-size:14px;display:flex;align-items:center;gap:7px}
+.tstrip .sep{width:1px;height:16px;background:var(--border)}
+.tstrip .repo{color:var(--text2)}
+.tstrip .win{margin-left:auto;display:flex;gap:18px;color:var(--meta);font-size:12px}
+.pgbody{flex:1;display:flex;min-height:0}
+.rail{width:48px;flex:none;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px}
+.rail i{width:34px;height:34px;border-radius:7px;display:grid;place-items:center;color:var(--meta);position:relative}
+.rail i.on{background:var(--sel);color:var(--primary)}
+.rail i svg{width:18px;height:18px}
+.rail i b{position:absolute;top:1px;right:0;background:var(--primary);color:var(--onp);font:600 9.5px/14px system-ui;border-radius:7px;padding:0 4px}
+.rail .gap{flex:1}
+.pgdesk{flex:1;display:flex;flex-direction:column;gap:6px;padding:6px;min-height:0;min-width:0}
+.card{background:var(--surface);border-radius:6px;box-shadow:var(--shadow);min-height:0}
+/* head */
+.whead{flex:none;padding:10px 16px 11px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start}
+.whead .t{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.whead h2{font-size:16px;font-weight:500;margin:0}
+.back{border:0;background:none;color:var(--meta);cursor:pointer;padding:2px;display:grid;place-items:center}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;border-radius:999px;padding:1px 8px;white-space:nowrap;line-height:18px}
+.chip.wt{background:var(--sel);color:var(--primary);font-weight:500}
+.chip.amb{background:var(--todobg);color:var(--todo)}
+.chip.ok{background:var(--acceptbg);color:var(--accept)}
+.chip.ag{background:var(--agentbg);color:var(--agent)}
+.chip.mut{background:var(--well);color:var(--meta)}
+.whead .sub{grid-column:1;color:var(--meta);font-size:12.5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.whead .q{grid-column:1/-1;font-size:13.5px;color:var(--text2);margin-top:3px}
+.whead .q b{font-weight:500;color:var(--text)}
+.whead .acts{grid-row:1/3;grid-column:2;display:flex;gap:6px;align-items:center}
+.btn{border:1px solid var(--border);background:var(--surface);border-radius:5px;padding:4px 10px;cursor:pointer;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;min-height:28px}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:var(--onp)}
+.btn.txt{border-color:transparent;background:none;color:var(--primary)}
+/* route */
+.route{flex:none;padding:7px 12px 8px;overflow-x:auto;scrollbar-width:thin}
+.rt{display:flex;align-items:flex-end;gap:0;min-width:max-content}
+.lane{display:flex;flex-direction:column;gap:3px}
+.lane .ln-h{font-size:10.5px;color:var(--meta);padding-left:4px;letter-spacing:.01em}
+.lane .row{display:flex;align-items:center}
+.lane+.lane{margin-left:14px;padding-left:14px;border-left:1px dashed var(--bstrong)}
+.rchip{display:flex;align-items:center;gap:6px;border:0;background:none;cursor:pointer;padding:3px 8px 3px 3px;border-radius:999px;color:var(--text2);font-size:12px;white-space:nowrap}
+.rchip:hover{background:var(--hover)}
+.rchip .d{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:600 11px/1 system-ui;border:1.5px solid var(--bstrong);color:var(--meta);background:var(--surface);transition:all .18s}
+.rchip.seen .d{background:var(--well);border-color:var(--bstrong);color:var(--text2)}
+.rchip.on{color:var(--text);background:var(--sel)}
+.rchip.on .d{background:var(--primary);border-color:var(--primary);color:var(--onp)}
+.rchip .fn{font-family:"Fira Code",monospace;font-size:11.5px}
+.rlink{width:14px;height:1.5px;background:var(--bstrong);flex:none}
+.rchip .q{width:7px;height:7px;border-radius:50%;background:var(--agent)}
+/* layout A */
+.work{flex:1;display:grid;grid-template-columns:minmax(330px,40fr) minmax(0,60fr);gap:6px;min-height:0}
+.story{overflow-y:auto;scroll-behavior:smooth;padding:4px 0 0;position:relative;overscroll-behavior:contain;scrollbar-width:thin}
+.step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 10px;padding:18px 22px 22px 14px;border-left:2px solid transparent;transition:border-color .22s,background .22s;cursor:default;outline:none}
+.step:focus-visible{box-shadow:inset 0 0 0 2px var(--focusbar)}
+.step.on{border-left-color:var(--focusbar);background:linear-gradient(90deg,var(--focusbg),transparent 70%)}
+.sref{color:var(--primary);cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.qchip{margin-top:10px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:2px 10px 2px 4px;font-size:12px;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.qchip .disc{width:18px;height:18px;font-size:8px}
+.intro{padding:16px 22px 6px 14px;display:grid;gap:10px}
+.intro .row2{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+.intro p{margin:0;font-size:13.5px;line-height:1.6;color:var(--text2)}
+.intro .qq{font-size:14px;color:var(--text);font-weight:500;padding-top:2px}
+.intro .ans{border-bottom:1px solid var(--bsoft);padding-bottom:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.cline.f .tx{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:4ch;text-indent:-4ch}
+.pg.narrow[data-layout=a] .work{display:none}.pg.narrow[data-layout=a] .nb{display:block}
+.route{position:relative}
+.snum{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 12.5px system-ui;background:var(--well);color:var(--text2);margin-top:1px}
+.step.on .snum{background:var(--primary);color:var(--onp)}
+.sfile{font:11.5px "Fira Code",monospace;color:var(--meta);margin-bottom:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.step h3{font-size:15.5px;line-height:1.35;font-weight:600;margin:0 0 6px}
+.md{font-size:13.5px;line-height:1.62;color:var(--text2)}
+.md p{margin:0 0 8px}
+.md code{font-size:12px;background:var(--well);border-radius:3px;padding:0 4px;color:var(--text)}
+.md b{color:var(--text);font-weight:600}
+.callouts{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+.callouts li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;font-size:13px;color:var(--text2);line-height:1.5;padding:3px 6px 3px 3px;border-radius:5px;cursor:pointer}
+.callouts li:hover,.callouts li.hot{background:var(--hot)}
+.bub{width:18px;height:18px;border-radius:50%;background:var(--agent);color:#fff;font:600 10.5px/18px system-ui;text-align:center;flex:none;display:inline-block}
+.pg[data-mode=dark] .bub{color:#120a24}
+.sact{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.sact .next{margin-left:auto;font-size:12px;color:var(--meta);cursor:pointer;border:0;background:none}
+.sact .next:hover{color:var(--primary)}
+.thread{margin-top:12px;border:1px solid var(--border);border-radius:7px;background:var(--surface);overflow:hidden}
+.msg{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:10px 12px}
+.msg+.msg{border-top:1px solid var(--bsoft)}
+.disc{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 9.5px system-ui;border:1.5px solid}
+.disc.you{color:var(--primary);border-color:var(--primary)}
+.disc.cl{color:var(--agent);border-color:var(--agent)}
+.msg .who{font-size:12px;color:var(--meta);display:flex;gap:6px;align-items:center}
+.msg .who b{font-weight:500;color:var(--text)}
+.msg .who .cl{color:var(--agent)}
+.msg .who time{margin-left:auto}
+.msg .md{margin-top:2px}
+.msg .md p:last-child{margin:0}
+.tend{height:42vh}
+.end-note{padding:4px 22px 0 58px;color:var(--meta);font-size:12.5px}
+/* stage */
+.stage{display:flex;flex-direction:column;overflow:hidden}
+.sthead{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 14px;border-bottom:1px solid var(--bsoft);min-height:42px;flex-wrap:wrap}
+.path{font:12.5px "Fira Code",monospace;color:var(--meta)}
+.path b{color:var(--text);font-weight:500}
+.sthead .from{font-size:11.5px;color:var(--meta);display:flex;align-items:center;gap:4px}
+.sthead .sp{margin-left:auto;display:flex;gap:6px;align-items:center}
+.sbody{flex:1;position:relative;min-height:0;transition:opacity .14s ease,transform .14s ease}
+.sbody.swap{opacity:0;transform:translateY(5px)}
+.code{position:absolute;inset:0;overflow:auto;font:12.5px/20px "Fira Code",ui-monospace,Consolas,monospace;background:var(--codebg);padding:8px 0 40px;scrollbar-width:thin}
+.cline{display:grid;grid-template-columns:44px 22px minmax(0,1fr);white-space:pre;transition:opacity .25s,background .25s;border-left:2px solid transparent}
+.code.focus .cline:not(.f){opacity:.38}
+.cline.f{background:var(--focusbg);border-left-color:var(--focusbar)}
+.cline.hot{background:var(--hot)!important;opacity:1!important}
+.cline .no{color:var(--dis);text-align:right;padding-right:10px;user-select:none;font-size:11.5px}
+.cline .mk{display:grid;place-items:center}
+.cline .mk .bub{width:16px;height:16px;font-size:9.5px;line-height:16px;cursor:pointer}
+.cline .tx{padding-right:16px}
+.t-kw{color:var(--kw)}.t-ctl{color:var(--ctl)}.t-str{color:var(--str)}.t-num{color:var(--num)}.t-com{color:var(--com)}.t-fn{color:var(--fn)}.t-ty{color:var(--ty)}.t-var{color:var(--var)}.t-tag{color:var(--tagc)}.t-attr{color:var(--attr)}.t-meth{color:var(--kw);font-weight:500}
+.sfoot{flex:none;display:flex;align-items:center;gap:10px;padding:6px 12px;border-top:1px solid var(--bsoft);background:var(--sunken);font-size:11.5px;color:var(--meta)}
+.sfoot .k{font:10.5px "Fira Code",monospace;border:1px solid var(--border);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--surface);color:var(--text2)}
+.sfoot .pbar{flex:1;height:3px;background:var(--well);border-radius:2px;overflow:hidden;max-width:220px}
+.sfoot .pbar i{display:block;height:100%;background:var(--primary);transition:width .25s}
+/* call stage */
+.callv{position:absolute;inset:0;overflow:auto;padding:14px 16px 40px;background:var(--codebg);display:flex;flex-direction:column;gap:12px}
+.src{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--meta);flex-wrap:wrap}
+.blk{border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.blk .bh{display:flex;align-items:center;gap:8px;padding:5px 10px;background:var(--sunken);border-bottom:1px solid var(--bsoft);font-size:11.5px;color:var(--meta)}
+.blk pre{margin:0;padding:10px 12px;font:12.5px/20px "Fira Code",monospace;white-space:pre-wrap;word-break:break-word}
+.tabs{display:inline-flex;gap:2px;margin-left:auto}
+.tabs button{border:0;background:none;padding:2px 8px;border-radius:4px;cursor:pointer;font-size:11.5px;color:var(--meta)}
+.tabs button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+/* map stage */
+.mapv{position:absolute;inset:0;overflow:auto;padding:10px 14px 30px;background:var(--codebg)}
+.mapv svg{width:100%;height:auto;max-height:100%;display:block}
+.mapv text{font-family:"Segoe UI",Ubuntu,system-ui,sans-serif}
+.mapv .lh{fill:var(--text);font-size:13px;font-weight:600}
+.mapv .lsub{fill:var(--meta);font-size:11px}
+.mapv .life{stroke:var(--bstrong);stroke-dasharray:3 4}
+.mapv .arr{stroke:var(--text2);stroke-width:1.4;fill:none}
+.mapv .arr.dash{stroke-dasharray:5 4}
+.mapv .al{fill:var(--text2);font-size:11.5px}
+.mapv .al.mono{font-family:"Fira Code",monospace;font-size:11px}
+.mapv g.m{cursor:pointer}
+.mapv g.m circle{fill:var(--surface);stroke:var(--primary);stroke-width:1.5}
+.mapv g.m text.n{fill:var(--primary);font-size:10.5px;font-weight:700}
+.mapv g.m:hover circle{fill:var(--sel)}
+.mapv .box{fill:var(--sunken);stroke:var(--border)}
+/* layout B: notebook */
+.nb{flex:1;overflow-y:auto;scroll-behavior:smooth;overscroll-behavior:contain;scrollbar-width:thin}
+.nbin{max-width:860px;margin:0 auto;padding:10px 26px 60px}
+.nbs{padding:22px 0 14px;border-bottom:1px solid var(--bsoft)}
+.nbs .hd{display:flex;gap:10px;align-items:flex-start}
+.nbs h3{font-size:16px;margin:0 0 4px;font-weight:600}
+.nbs .md{font-size:14px}
+.nbcode{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--codebg)}
+.nbcode .bh{display:flex;align-items:center;gap:8px;padding:5px 10px;background:var(--sunken);border-bottom:1px solid var(--bsoft);font-size:11.5px;color:var(--meta)}
+.nbcode .lines{font:12.5px/20px "Fira Code",monospace;padding:6px 0;overflow-x:auto}
+.nbcode .more{display:block;width:100%;text-align:left;border:0;border-top:1px dashed var(--bsoft);background:none;padding:4px 12px;font-size:11.5px;color:var(--primary);cursor:pointer}
+.nbmap{margin-top:10px;border:1px solid var(--border);border-radius:6px;background:var(--codebg);padding:8px 12px}
+/* inbox */
+.inbox{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.ibh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--bsoft);flex-wrap:wrap}
+.ibh h2{font-size:16px;font-weight:500;margin:0}
+.fchips{display:flex;gap:4px}
+.fchips span{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--border);color:var(--text2)}
+.fchips span.on{background:var(--sel);border-color:var(--selb);color:var(--primary)}
+.ask{margin:12px 16px 4px;display:flex;gap:8px;align-items:center;border:1px solid var(--border);border-radius:7px;padding:6px 6px 6px 12px;background:var(--sunken)}
+.ask .askph{flex:1;color:var(--dis);font-size:13px}
+.irow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:4px 14px;padding:12px 16px;border-bottom:1px solid var(--bsoft);align-items:center;cursor:pointer}
+.irow:hover{background:var(--hover)}
+.irow.sel{background:var(--sel);box-shadow:inset 2px 0 var(--selb)}
+.irow .tt{font-size:13.5px;font-weight:500;display:flex;gap:8px;align-items:center}
+.irow .mm{font-size:12px;color:var(--meta);grid-column:2}
+.irow .rr{grid-row:1/3;grid-column:3;font-size:12px;color:var(--meta);text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.irow .kind{grid-row:1/3}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--primary);display:inline-block}
+.wbar{width:120px;height:3px;background:var(--well);border-radius:2px;overflow:hidden}.wbar i{display:block;height:100%;width:50%;background:var(--agent)}
+.pg[data-layout=a] .nb,.pg[data-layout=a] .inbox{display:none}
+.pg[data-layout=b] .work,.pg[data-layout=b] .inbox{display:none}
+.pg[data-layout=i] .work,.pg[data-layout=i] .nb,.pg[data-layout=i] .whead,.pg[data-layout=i] .route{display:none}
+@media(max-width:860px){.pg .whead .acts{display:none}.rail{display:none}}
+.pg .code,.pg .code *,.pg pre,.pg .nbcode .lines{font-variant-ligatures:none}
+@media(prefers-reduced-motion:reduce){.pg *{transition:none!important;scroll-behavior:auto!important}.story,.nb{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+<h1>Guided code walkthroughs in PowerGit</h1>
+<p>An agent answers <b>"how does this feature work?"</b> with a walkthrough: a story you scroll, where each step lights up real code from the repository, pinned to a commit, with the agent's explanation beside it, a route through the flow, and example calls. <b>Below is a working prototype</b> (scroll the left column, or press <span class="kbd">J</span>/<span class="kbd">K</span>), then the analysis, the plan and the independent review.</p>
+<div class="ctrls">
+<div class="seg" role="group" aria-label="Layout"><button id="lA" aria-pressed="true">A · Story + code stage</button><button id="lB" aria-pressed="false">B · Notebook</button><button id="lI" aria-pressed="false">Inbox</button></div>
+<div class="seg" role="group" aria-label="Prototype theme"><button id="mL" aria-pressed="true">Light</button><button id="mD" aria-pressed="false">Dark</button></div>
+<span class="hint">Sample repository and code, made up for the prototype.</span>
+</div>
+</header>
+<div class="wrap" style="padding-bottom:30px">
+<div class="pg" id="pg" data-mode="light" data-layout="a" tabindex="0" aria-label="PowerGit walkthrough prototype">
+ <div class="tstrip"><span class="brand"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round"><path d="M4 4l16 16" stroke="var(--primary)"/><path d="M20 4L4 20" stroke="#7ec6ff"/></svg>PowerGit</span><span class="sep"></span><span class="repo">invoicing</span><span class="win"><span>—</span><span>▢</span><span>✕</span></span></div>
+ <div class="pgbody">
+  <nav class="rail" aria-hidden="true">
+   <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3v12M18 9a3 3 0 1 0 0-.01M6 21a3 3 0 1 0 0-.01M18 12c0 4-6 3-12 6"/></svg></i>
+   <i class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg><b>3</b></i>
+   <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg></i>
+   <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg></i>
+   <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg></i>
+   <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg></i>
+   <span class="gap"></span>
+   <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></i>
+  </nav>
+  <div class="pgdesk">
+   <section class="card whead">
+    <div class="t"><button class="back" aria-label="Back to inbox" id="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><h2>How an invoice gets paid</h2><span class="chip wt">Walkthrough · 8 steps · 6 min</span></div>
+    <div class="sub"><span style="color:var(--agent)">claude</span> · asked by you · at <span class="mono">a1b2c3d</span> on main <span class="chip amb" title="One step's lines moved since a1b2c3d; their text is unchanged">1 step moved since</span></div>
+    <div class="acts"><button class="btn">Export Markdown</button><button class="btn">Ask claude</button></div>
+   </section>
+   <div class="card route"><div class="rt" id="route"></div></div>
+   <div class="work">
+    <div class="card story" id="story"></div>
+    <div class="card stage" id="stage">
+     <div class="sthead" id="sthead"></div>
+     <div class="sbody" id="sbody"></div>
+     <div class="sfoot"><span><span class="k">Space</span> read on</span><span><span class="k">J</span> <span class="k">K</span> step</span><span><span class="k">O</span> open file</span><span><span class="k">Q</span> ask</span><span class="sr" aria-live="polite" id="live"></span><span style="margin-left:auto" id="pnum">Step 1 of 8</span><span class="pbar"><i id="pfill"></i></span></div>
+    </div>
+   </div>
+   <div class="card nb" id="nb"><div class="nbin" id="nbin"></div></div>
+   <div class="card inbox" id="inbox">
+    <div class="ibh"><h2>Agent inbox</h2><div class="fchips"><span class="on">All 4</span><span>Reviews 1</span><span>Plans 1</span><span>Walkthroughs 2</span></div></div>
+    <div class="ask"><span class="askph">Ask how something works… e.g. "How is the session cookie refreshed?"</span><span class="chip ag">to claude</span><button class="btn pri">Ask</button></div>
+    <div class="irow sel" data-open="1"><span class="kind"><span class="chip wt">Walkthrough</span></span><span class="tt"><span class="dot"></span>How an invoice gets paid</span><span class="mm"><span style="color:var(--agent)">claude</span> · 8 steps · 6 min · at <span class="mono">a1b2c3d</span> · 1 question answered</span><span class="rr">21:05<span class="chip mut">not read yet</span></span></div>
+    <div class="irow"><span class="kind"><span class="chip wt">Walkthrough</span></span><span class="tt">How the session cookie is refreshed</span><span class="mm"><span style="color:var(--agent)">codex</span> · writing step 4 of about 7 · you can start reading</span><span class="rr">21:11<span class="wbar"><i></i></span></span></div>
+    <div class="irow"><span class="kind"><span class="chip amb">Review</span></span><span class="tt">Retry transient gateway errors in the API client</span><span class="mm"><span style="color:var(--agent)">claude</span> · wait · round 1 · your turn</span><span class="rr">20:52</span></div>
+    <div class="irow"><span class="kind"><span class="chip ok">Plan</span></span><span class="tt">Rebase feature/auth onto main</span><span class="mm"><span style="color:var(--agent)">claude</span> · approved · 4 of 4 steps ran</span><span class="rr">Yesterday</span></div>
+   </div>
+  </div>
+ </div>
+</div>
+</div>
+
+<nav class="toc" aria-label="Sections"><a href="#good">What makes it good</a><a href="#reviews">Versus reviews</a><a href="#agent">How the agent builds one</a><a href="#model">Model and tools</a><a href="#plan">Plan</a><a href="#review">Independent review</a><a href="#decide">Your decisions</a></nav>
+
+<section class="doc" id="good"><div class="wrap">
+<h2>What makes it good: eight points</h2>
+<p class="lead">You read to understand, not to decide. So the feature succeeds when the story is trustworthy, the code is always the real code, and reading feels like scrolling an article, never like hunting through files.</p>
+<div class="cols">
+<div class="pt"><h3>1. The code is real, and pinned</h3><p>The agent names a file, a line range and a commit; PowerGit reads the text from git itself and keeps a copy of the lit lines, so the agent cannot paraphrase or invent code and the step survives a rebased-away commit. Drift is judged on the lit lines only: unchanged, moved (found again by a unique anchor) or changed.</p></div>
+<div class="pt"><h3>2. The story drives, the code follows</h3><p>Steps follow the execution order, one idea each, six to twelve in all. The code stage holds still while you read a step and moves only when the next one takes over.</p></div>
+<div class="pt"><h3>3. Focus without losing your place</h3><p>The whole file stays on the stage; the step's lines are lit, the rest dimmed. Numbered callouts tie a sentence to a line: hover one and its partner lights up.</p></div>
+<div class="pt"><h3>4. The route is always visible</h3><p>A strip shows every step, grouped by where it runs (browser, server, provider), with your position and what you have seen. The recap is a sequence diagram whose arrows are the steps.</p></div>
+<div class="pt"><h3>5. Show it running</h3><p>Example calls, test output and logs are steps of their own. PowerGit cannot check them, so they say so: "reported by claude, from <code>npm test</code>", in the agent's colour, never in the styling of code read from git. The export strips session ids and keys.</p></div>
+<div class="pt"><h3>6. Ask in place</h3><p>A question on a step goes to the agent over the review's PowerChannel board (or <code>walkthrough_wait</code> without one), and the answer lands under that step, folded to a chip until you open it. The agent can answer with a new step, marked as added.</p></div>
+<div class="pt"><h3>7. Smooth by construction</h3><p>Everything is highlighted when it opens, so nothing pops in. The stage changes file only once scrolling settles, so a flick does not flash through files. Lit lines wrap instead of clipping. Space reads on through a long step before advancing; <code>J</code>/<code>K</code> jump steps. It reopens where you stopped.</p></div>
+<div class="pt"><h3>8. It stays a document</h3><p>Kept in <code>.powergit/walkthroughs/</code> on this machine (that folder is never committed), listed in the inbox, exportable as Markdown with the code inline. Checked against HEAD on open, so an old walkthrough says which steps went stale.</p></div>
+</div>
+</div></section>
+
+<section class="doc" id="reviews"><div class="wrap">
+<h2>Walkthroughs are reviews turned inside out</h2>
+<p class="lead">A review asks you to decide about a diff. A walkthrough asks nothing of you: it explains code that already exists. They share the plumbing and differ in everything you see.</p>
+<div class="scroll"><table class="t">
+<thead><tr><th></th><th>Agent review (today)</th><th>Walkthrough (new)</th></tr></thead>
+<tbody>
+<tr><td>Subject</td><td>A diff: working tree, commits or patches</td><td>Existing code at one commit, across any files</td></tr>
+<tr><td>Order</td><td>By file, then by change</td><td>By the agent's story: the order the code runs</td></tr>
+<tr><td>Your job</td><td>Accept, reject, comment, send the round</td><td>Read, ask questions, mark it read</td></tr>
+<tr><td>Agent's voice</td><td><code>explain</code> comments under lines</td><td>The main text; code is the illustration</td></tr>
+<tr><td>Rounds</td><td>Yes, until approved</td><td>No. Added steps answer questions</td></tr>
+<tr><td>Shared</td><td colspan="2">Inbox, PowerChannel board, Markdown rendering, Shiki highlighting, the conversation component, <code>.powergit/</code> storage</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="doc" id="agent"><div class="wrap">
+<h2>How the agent builds one</h2>
+<p class="lead">The tool makes good walkthroughs easy and bad ones hard: PowerGit checks every reference, and a short guide ships with it so Claude and Codex write in the same shape.</p>
+<ol>
+<li><b>You ask.</b> In your chat with the agent ("walk me through how payments work"). Asking from inside PowerGit comes later, once PowerGit can start an agent.</li>
+<li><b>The agent reads the code</b> and picks the route: an entry point, the calls that matter, the boundary crossings, the place the outcome is decided.</li>
+<li><b>It opens the walkthrough early</b> with the first steps (<code>walkthrough_open</code>), then adds the rest as it goes (<code>walkthrough_add_steps</code>). You can start reading while it writes.</li>
+<li><b>PowerGit checks each step</b>: the file exists at the commit and is text, the lines are in range, the anchor is found exactly once. A bad step is refused with the reason, so the agent fixes it before you ever see it.</li>
+<li><b>You read and ask.</b> Questions arrive on the board as <code>q1 · s3</code> (or through <code>walkthrough_wait</code>); the agent answers with <code>q1: …</code> or adds a step after it.</li>
+</ol>
+<h3>The guide's rules for agents</h3>
+<ul>
+<li>Open with the answer in one sentence; the steps prove it.</li>
+<li>One idea per step, a title that states it ("Retries cover gateway errors, never payments"), not a file name.</li>
+<li>Focus 3 to 15 lines; use callouts for the two or three lines that carry the point.</li>
+<li>Cross a boundary (process, network, thread) only with a step that says so.</li>
+<li>Show one real call or test run when behaviour depends on data. Say how it was captured.</li>
+<li>End with a recap: the route, the decisions that carry the flow, and where to change what.</li>
+</ul>
+</div></section>
+
+<section class="doc" id="model"><div class="wrap">
+<h2>Model and MCP tools</h2>
+<p class="lead">Seven tools beside <code>agent_review_*</code> and <code>branch_plan_*</code>, one JSON file per walkthrough, two engine endpoints. No new process, no new database. Revised after the independent review: stable step ids, actors and edges for the diagram, drift on the lit lines, and a wait tool so questions have a listener.</p>
+<h3>Tools</h3>
+<ul>
+<li><code>walkthrough_open { repo_path, title, question?, answer, agent?, at_sha?, actors?, steps, board? }</code> opens it in the inbox. It never blocks the agent. Returns <code>{ walkthrough_id, board, at_sha, steps: [{ id, lines, anchor_ok }] }</code>. Any bad step refuses the whole call with its reason.</li>
+<li><code>walkthrough_add_steps { …, after?: "s3", steps, reply_to?: "q1", done? }</code> appends or inserts; <code>done: true</code> marks it complete. You can read while the agent writes.</li>
+<li><code>walkthrough_update_step { …, step: "s4", patch }</code> and <code>walkthrough_remove_step</code>, so a mistake is fixed in place.</li>
+<li><code>walkthrough_wait { …, timeout_ms? }</code>: returns open questions; the same 1 to 120 s slices and <code>timed_out</code> rule as <code>agent_review_wait</code>. Without a board, this is how questions reach the agent.</li>
+<li><code>walkthrough_get</code> (steps, questions and answers, your read position, drift per step) and <code>walkthrough_close</code>.</li>
+</ul>
+<h3>A step</h3>
+<pre class="blk"><code>{
+  "id": "s3",                           // stable; display numbers are derived
+  "title": "Retries cover gateway errors, never payments",
+  "body": "Every request goes through `call` … as set in [[s2]].",   // [[s2]] renders as a live link
+  "kind": "code",                       // code | call | output | note | recap
+  "actor": "Browser",                   // one of the walkthrough's actors
+  "edge": null,                         // or { "from": "Browser", "to": "Server", "label": "POST /pay" }
+  "file": "web/src/api/client.ts",
+  "lines": [9, 22],                     // what the stage shows
+  "focus": [[18, 22]],                  // lit lines; default = lines
+  "anchor": "const mayRetry",           // must be unique in the file; finds the lines again
+  "callouts": [{ "line": 18, "body": "`retry: false` from [[s2]] switches retries off here." }],
+  "call": {                             // kind call | output only
+    "request": "POST /api/invoices/inv_7Q2/pay …",
+    "responses": [{ "label": "200 Pending", "body": "…" }, { "label": "409 Already paid", "body": "…" }],
+    "reported_from": "npm test -- pay.spec"    // shown as reported by the agent, never as verified
+  }
+}
+// PowerGit adds on open: "blob": "&lt;blob sha&gt;", "focus_text": "&lt;the lit lines&gt;"</code></pre>
+<p style="color:var(--pmeta);max-width:80ch">The recap diagram is drawn from <code>actors</code> and each step's <code>edge</code>; with no edges there is no diagram, only the route strip. Without <code>actors</code> the strip groups steps by file.</p>
+<h3>Engine</h3>
+<ul>
+<li>Stored at <code>.powergit/walkthroughs/&lt;id&gt;.json</code>, local to this machine like reviews.</li>
+<li><code>GET /walkthroughs/:id</code> returns each file's text from <code>git show &lt;sha&gt;:&lt;path&gt;</code>, cached per blob. Over 256 KB or 3,000 lines, only the focus with 200 lines either side. Refused: binary, LFS pointer, submodule, minified (a line over 1,000 characters).</li>
+<li>Drift per step on open: compare the lit lines with HEAD's file. Unchanged; moved (the unique anchor found them elsewhere, shown as "moved: lines 11–24 at HEAD"); changed (offers a diff of the lit lines). If the commit no longer resolves, the stage shows the stored <code>focus_text</code> and says so.</li>
+<li>v1 pins to a commit only. A walkthrough of uncommitted work is a review.</li>
+</ul>
+<h3>Interface</h3>
+<ul>
+<li>The inbox gains a kind filter (All, Reviews, Plans, Walkthroughs) and a Walkthrough row with read state, and progress while the agent writes.</li>
+<li><code>WalkthroughView</code> takes the page like a review: a one-line head, the route strip (scrolls to keep the current step in view), the story column opening with your question and the short answer, the code stage. Under 1,100 px of window it is the notebook (layout B).</li>
+<li>The active step is the one under a line 30% down the story. Within a file the code scrolls at once; a new file waits for scrolling to settle (about 140 ms), then crossfades.</li>
+<li>Story text stays at full contrast; only the code stage dims the lines outside the focus. Every text token at WCAG AA, checked by the existing contrast test.</li>
+<li>Keys: Space reads on, then advances; <code>J</code>/<code>K</code> step; <code>O</code> opens the file at the lines; <code>Q</code> asks; <code>?</code> lists keys. Steps are focusable, the active one carries <code>aria-current</code>, and a live region announces the step.</li>
+<li>Components: <code>RouteStrip</code>, <code>StoryColumn</code>, <code>CodeStage</code>, <code>CallStage</code>, <code>RecapDiagram</code>; reused <code>Conversation</code>, <code>MarkdownView</code>, Shiki, the export menu.</li>
+</ul>
+</div></section>
+
+<section class="doc" id="plan"><div class="wrap">
+<h2>Plan: the first release is already the good-looking reader</h2>
+<p class="lead">PowerGit is at v0.22.14, so this is major v0.23. Reordered after the review: the first version you see is layout A, and the writing rules ship inside the tool descriptions from day one. Every release runs its scoped tests, as AGENTS.md asks.</p>
+<div class="phases">
+<div class="ph"><span class="v">v0.23.0</span><div><h3>Tools, engine and the reader</h3><p>The step model with ids, <code>open / add_steps / update_step / remove_step / get / close</code>, every refusal, storage, blob and focus-text capture, the inbox row, and layout A: route strip, story, code stage with focus, callouts and wrapping, settle-before-swap, keys. Writing rules in the tool descriptions.</p><div class="tests">Tests: a fixture repository with walkthrough JSON; an MCP contract test per refusal (missing file, range out of bounds, anchor not unique, binary, LFS, submodule, minified); e2e step tracking with no file swap mid-flick and no layout shift; visual @walkthrough light and dark.</div></div></div>
+<div class="ph"><span class="v">v0.23.1</span><div><h3>Questions and drift</h3><p>"Ask about this step" over PowerChannel (<code>q1 · s3</code>) or <code>walkthrough_wait</code>; answers folded under the step; steps added in reply. Drift states on open, today's version of the lit lines, the stored-text fallback.</p><div class="tests">Tests: question to answer through a fake board and through wait; engine drift (unchanged, moved, changed, commit gone).</div></div></div>
+<div class="ph"><span class="v">v0.23.2</span><div><h3>Calls, recap and export</h3><p>Call and output steps with response tabs and the "reported by" label, the recap diagram from actors and edges, Markdown export with code inline and secrets stripped.</p><div class="tests">Tests: export content and redaction; visual recap in both themes.</div></div></div>
+<div class="ph"><span class="v">v0.23.3</span><div><h3>Notebook and narrow windows</h3><p>Layout B, switched on under 1,100 px, sharing the steps, callouts and questions. A 60-step, 3,000-line perf budget for both layouts.</p><div class="tests">Tests: resolution suite at 5 viewports; perf budget.</div></div></div>
+<div class="ph"><span class="v">v0.23.4</span><div><h3>Agent guide, skill and demo</h3><p><code>docs/agents/mcp-walkthroughs.md</code>, a <code>walkthrough</code> skill for Claude and Codex, a sample walkthrough in the website's live demo.</p><div class="tests">Check: a real agent run against the demo repository, scored on a written rubric (answer first, one idea per step, focus 3 to 15 lines, boundaries named, a recap with where to change things).</div></div></div>
+</div>
+<h3>Later, if you want them</h3>
+<ul>
+<li>"Ask how something works" from the inbox or from a right-click on a function. It needs an agent to listen; PowerSpawn could start one, so it waits for that rather than posting into a channel nobody reads.</li>
+<li>Commit a walkthrough to <code>docs/walkthroughs/</code> so it travels with the repository.</li>
+<li>Link a review comment to a walkthrough step, and re-run a stale walkthrough so only the moved steps are rewritten.</li>
+</ul>
+</div></section>
+
+<section class="doc" id="review"><div class="wrap">
+<h2>Independent review</h2>
+<p class="lead">A second agent, with none of my reasoning, read this page and the PowerGit repository, ran the prototype at three widths with wheel and keyboard tests, and returned 12 findings. Its verdict: "The concept fits the ask well … not ready to build as specified." Every finding is now answered in the design or the prototype above.</p>
+<div class="scroll"><table class="t">
+<thead><tr><th>Finding</th><th>Severity</th><th>What changed</th></tr></thead>
+<tbody>
+<tr><td>The recap diagram had no data behind it</td><td>Must fix</td><td><code>actors</code> on the walkthrough and an <code>edge</code> per step; no edges, no diagram.</td></tr>
+<tr><td>Questions and the inbox Ask box had no listener</td><td>Must fix</td><td><code>walkthrough_wait</code> added; Ask is hidden without a board or a waiting agent; the inbox box moved to Later, behind a PowerSpawn dispatch.</td></tr>
+<tr><td>Drift was file-wide and a lost commit broke it</td><td>Must fix</td><td>Blob sha and the lit lines stored; drift judged on those lines; unique anchors; three states plus a fallback.</td></tr>
+<tr><td>Step numbers were used as ids</td><td>Must fix</td><td>Stable ids (<code>s3</code>), <code>[[s3]]</code> links rendered live, update and remove tools. Prototype: "step 2" in the text is a link.</td></tr>
+<tr><td>A fast scroll flashed through every file</td><td>Must fix</td><td>Prototype: the stage swaps files only once scrolling settles (140 ms); within a file it follows at once.</td></tr>
+<tr><td>Long lines clipped, narrow windows overflowed</td><td>Must fix</td><td>Prototype: lit lines wrap with a hanging indent; the route strip keeps the current step in view; under 1,100 px it becomes the notebook.</td></tr>
+<tr><td>The header ate the reading height</td><td>Should fix</td><td>Prototype: one-line head; your question and the short answer open the story; answered questions fold to a chip.</td></tr>
+<tr><td>"Captured" looked verified but was not</td><td>Should fix</td><td>Now "Reported by claude … not checked by PowerGit", in the agent colour; export strips ids and keys.</td></tr>
+<tr><td>The plan showed the weakest version first</td><td>Should fix</td><td>v0.23.0 now ships layout A; writing rules go in the tool descriptions from the start.</td></tr>
+<tr><td>Tests missed the likely breakages</td><td>Should fix</td><td>Fixture repository, one contract test per refusal, a no-swap-mid-flick scroll test, byte limits, a written rubric for agent output.</td></tr>
+<tr><td>Dimmed story text fought skimming ahead</td><td>Consider</td><td>Taken: story text stays at full contrast; only the code stage dims.</td></tr>
+<tr><td>Keyboard and accessibility gaps; "a document" that stays local</td><td>Consider</td><td>Taken: Space reads on before advancing, Q asks, ? lists keys, focusable steps, <code>aria-current</code>, a live region. Local-only is stated; committing to <code>docs/walkthroughs/</code> is under Later.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="doc" id="decide"><div class="wrap">
+<h2>Your decisions</h2>
+<p class="lead">Each has a default the build would start from, so silence means the default.</p>
+<div class="dec">
+<div><b>Layout: A, story beside the code stage</b><span>B, the notebook, takes over on narrow windows. Pick B as the default if you prefer one column everywhere.</span></div>
+<div><b>Place: inside the Agent inbox</b><span>With a kind filter, beside reviews and plans. The alternative is a rail button of its own.</span></div>
+<div><b>Name: "Walkthrough"</b><span>"Tour" is taken by Microsoft's CodeTour, and "Explainer" reads like marketing.</span></div>
+<div><b>Pinned to a commit only, in v1</b><span>Walkthroughs of uncommitted code wait; reviews already cover that case.</span></div>
+<div><b>Asking from PowerGit: later</b><span>Until an agent can be started from PowerGit (through PowerSpawn), you ask in your agent chat and the walkthrough arrives in the inbox.</span></div>
+</div>
+</div></section>
+<footer class="wrap">Design for PowerGit (github.com/CynaCons/PowerGit), 13 December 2026. Prototype colours, type and spacing come from PowerGit's own tokens (<code>frontend/src/theme/tokens.ts</code>). Prior art looked at: <a href="https://github.com/microsoft/codetour">CodeTour</a> (steps pinned to file and line) and scrollytelling code explainers (sticky code beside scrolling prose).</footer>
+
+<script>
+{
+const FILES = {
+"web/src/invoices/PayButton.tsx":`import { useState } from "react"
+import { payInvoice } from "../api/invoices"
+import type { Invoice } from "../api/types"
+
+export function PayButton({ invoice, onPaid }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function onClick() {
+    setBusy(true)
+    setError(null)
+    try {
+      const paid = await payInvoice(invoice.id)
+      onPaid(paid)
+    } catch (e) {
+      setError(messageFor(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (invoice.status === "paid") return <PaidBadge at={invoice.paidAt} />
+
+  return (
+    <button disabled={busy} onClick={onClick}>
+      {busy ? "Paying…" : \`Pay \${format(invoice.total)}\`}
+    </button>
+  )
+}
+
+type Props = { invoice: Invoice; onPaid: (paid: Invoice) => void }`,
+"web/src/api/invoices.ts":`import { call } from "./client"
+import type { Invoice } from "./types"
+
+export function getInvoice(id: string) {
+  return call<Invoice>({ path: \`/invoices/\${id}\` })
+}
+
+export function payInvoice(id: string) {
+  return call<Invoice>({
+    path: \`/invoices/\${id}/pay\`,
+    body: { idempotencyKey: crypto.randomUUID() },
+    retry: false,
+  })
+}
+
+export function listInvoices(customer: string) {
+  return call<Invoice[]>({ path: \`/customers/\${customer}/invoices\` })
+}`,
+"web/src/api/client.ts":`import { SESSION } from "./session"
+
+export type Request = { path: string; body?: unknown; retry?: boolean }
+
+const RETRIES = 3
+const BACKOFF_MS = 250
+
+/** Transient failures: the gateway timed out or the service is restarting. */
+const retryable = (status: number) => status === 502 || status === 503 || status === 504
+
+export async function call<T>(req: Request, attempt = 0): Promise<T> {
+  const res = await fetch(\`/api\${req.path}\`, {
+    method: req.body ? "POST" : "GET",
+    body: req.body ? JSON.stringify(req.body) : undefined,
+    headers: { "Content-Type": "application/json", "X-Session": SESSION.id },
+    credentials: "include",
+  })
+  const mayRetry = req.retry !== false && attempt < RETRIES
+  if (retryable(res.status) && mayRetry) {
+    await new Promise((r) => setTimeout(r, BACKOFF_MS * 2 ** attempt))
+    return call<T>(req, attempt + 1)
+  }
+  if (!res.ok) throw new ApiError(res.status, await res.text())
+  return (await res.json()) as T
+}
+
+export class ApiError extends Error {
+  constructor(readonly status: number, body: string) {
+    super(\`HTTP \${status}: \${body}\`)
+  }
+}`,
+"server/routes/invoices.ts":`import { Router } from "express"
+import { charge } from "../payments/charge"
+import { invoices } from "../store"
+
+export const router = Router()
+
+router.get("/invoices/:id", async (req, res) => {
+  res.json(await invoices.get(req.params.id))
+})
+
+router.post("/invoices/:id/pay", async (req, res) => {
+  const invoice = await invoices.get(req.params.id)
+  if (!invoice) return res.status(404).end()
+  if (invoice.status !== "open") return res.status(409).json(invoice)
+
+  await invoices.update(invoice.id, { status: "pending" })
+  const payment = await charge(invoice, req.body.idempotencyKey)
+  await invoices.update(invoice.id, { paymentId: payment.id })
+
+  res.json({ ...invoice, status: "pending", paymentId: payment.id })
+})`,
+"server/payments/charge.ts":`import { provider } from "./provider"
+import type { Invoice } from "../store"
+
+export async function charge(invoice: Invoice, key: string) {
+  // The provider keeps a key for 24 h: the same key twice is one charge.
+  return provider.payments.create(
+    {
+      amount: invoice.total,
+      currency: invoice.currency,
+      customer: invoice.customerId,
+      metadata: { invoiceId: invoice.id },
+    },
+    { idempotencyKey: key },
+  )
+}
+
+export async function refund(paymentId: string) {
+  return provider.refunds.create({ payment: paymentId })
+}`,
+"server/webhooks/payments.ts":`import { Router } from "express"
+import { verifySignature } from "../payments/provider"
+import { invoices, events } from "../store"
+
+export const webhooks = Router()
+
+webhooks.post("/webhooks/payments", async (req, res) => {
+  const event = verifySignature(req.rawBody, req.header("X-Signature"))
+  if (!event) return res.status(400).end()
+
+  const id = event.data.metadata.invoiceId
+  if (event.type === "payment.succeeded") {
+    await invoices.update(id, { status: "paid", paidAt: event.created })
+    await events.emit("invoice.paid", { id })
+  }
+  if (event.type === "payment.failed") {
+    await invoices.update(id, { status: "open" })
+  }
+  res.status(204).end()
+})`
+}
+
+const STEPS = [
+{lane:"Browser",short:"PayButton.tsx",file:"web/src/invoices/PayButton.tsx",from:"async function onClick",count:12,
+ title:"It starts at the Pay button",
+ body:"<p>The click handler marks the button <code>busy</code>, so a second click cannot send a second request, and hands the invoice id to <code>payInvoice</code>. The button never talks to the network itself.</p>",
+ callouts:[["await payInvoice","The only call that leaves the component."],["setError(messageFor","A 409 (already paid) lands here and becomes a friendly message."]]},
+{lane:"Browser",short:"invoices.ts",file:"web/src/api/invoices.ts",from:"export function payInvoice",count:7,
+ title:"payInvoice makes the two decisions the rest depends on",
+ body:"<p>It is a thin wrapper that names the endpoint, but it sets two things that matter later: a <b>fresh key for this click</b>, and <b>no retries</b>.</p>",
+ callouts:[["idempotencyKey:","A new key per click. It travels to the payment provider untouched (step 5)."],["retry: false","Payments opt out of the client's retries (step 3)."]]},
+{lane:"Browser",short:"client.ts",file:"web/src/api/client.ts",from:"const retryable",count:14,
+ title:"Retries cover gateway errors, never payments",
+ body:"<p>Every request goes through <code>call</code>. A 502, 503 or 504 is retried three times with backoff, because it means the service was restarting, not that the request was wrong.</p><p>A payment is never retried: if the gateway dropped the response, the charge may already have gone through.</p>",
+ callouts:[["const mayRetry","<code>retry: false</code> from step 2 switches retries off here."],["2 ** attempt","Waits 250 ms, 500 ms, then 1 s."]],
+ thread:[["you","You","21:09","If the payment times out, the user sees an error and clicks again. Is that safe?"],["cl","claude","21:10","<p>Mostly. The second click makes a <b>new</b> key, so the provider would not catch it, but the server refuses it with 409 because the first request already set the invoice to <code>pending</code> (step 4).</p><p>The gap: two requests that both read <code>open</code> before either writes <code>pending</code>. I added step 4's second callout about it.</p>"]]},
+{lane:"Server",short:"routes/invoices.ts",file:"server/routes/invoices.ts",from:'router.post("/invoices/:id/pay"',count:11,
+ title:"The server marks the invoice pending before it charges",
+ body:"<p>This is where a second payment is stopped. Only an <code>open</code> invoice can be paid, and it becomes <code>pending</code> <b>before</b> the provider is called, so a retry or a second tab gets a 409.</p>",
+ callouts:[['status !== "open"',"Paid or pending: answered with 409 and the invoice, so the client can show its state."],['status: "pending" }',"Read and write are two calls: two requests at the same instant can both pass. A conditional update would close it. <span class=\"chip ag\">added after your question</span>"]]},
+{lane:"Server",short:"charge.ts",file:"server/payments/charge.ts",from:"export async function charge",count:12,
+ title:"charge() is the only code that talks to the provider",
+ body:"<p>The key from step 2 arrives here and goes to the provider as its idempotency key. If the same request reaches the provider twice, the provider makes one charge.</p>",
+ callouts:[["// The provider keeps","The provider's rule, written where it is relied on."],["{ idempotencyKey: key }","Step 2's key, untouched."]]},
+{lane:"Browser ⇄ Server",short:"POST /pay",kind:"call",
+ title:"One payment, as it crosses the network",
+ body:"<p>This is the request the button sends and what comes back. The invoice returns <code>pending</code>: it is not paid until the provider says so, in the next step.</p>"},
+{lane:"Provider → Server",short:"webhooks/payments.ts",file:"server/webhooks/payments.ts",from:"const event = verifySignature",count:13,
+ title:"The provider's webhook is what marks it paid",
+ body:"<p>Seconds later the provider calls back. A signed <code>payment.succeeded</code> sets the invoice to <code>paid</code> and announces it; a failure puts it back to <code>open</code> so the button works again.</p>",
+ callouts:[["verifySignature(","Unsigned calls are dropped before anything is read."],['events.emit("invoice.paid"',"Receipts and the dashboard listen for this event. They are outside this walkthrough."]]},
+{lane:"Recap",short:"Recap",kind:"recap",
+ title:"Recap, and where to change things",
+ body:"<p>Two things stop a double charge: <b>the key</b> made per click (step 2, honoured in step 5) and <b>the pending state</b> written before charging (step 4).</p><ul style=\"margin:0 0 8px;padding-left:18px\"><li>Retry policy: <code>retryable</code> in client.ts</li><li>Who may pay: the 409 check in routes/invoices.ts</li><li>What counts as paid: webhooks/payments.ts</li></ul>"}
+]
+
+const CALL = {
+ request:`POST /api/invoices/inv_7Q2/pay HTTP/1.1
+Content-Type: application/json
+X-Session: s_41f0c2
+
+{ "idempotencyKey": "5c0e7a3e-1b2f-4c55-9e1a-8f0f2c6d9a10" }`,
+ responses:[["200 Pending",`HTTP/1.1 200 OK
+
+{ "id": "inv_7Q2", "status": "pending", "total": 12900,
+  "currency": "EUR", "paymentId": "pay_3Jd8" }`],["409 Already paid",`HTTP/1.1 409 Conflict
+
+{ "id": "inv_7Q2", "status": "paid",
+  "paidAt": "2026-12-13T21:05:12Z" }`]]}
+
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+const KW = new Set("import from export const let var function return async await new class extends type typeof readonly constructor super this".split(" "))
+const CTL = new Set("if else try catch finally throw for while".split(" "))
+const LIT = new Set("true false null undefined".split(" "))
+function hl(line){
+  const re = /(\/\/.*$|\/\*\*?.*?\*\/)|("(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`|'(?:[^'\\]|\\.)*')|(\b\d+\b)|((?<=^|[\s(])<\/?[A-Za-z][\w.]*)|([A-Za-z_$][\w$]*)(?=\s*[(<](?![=]))|([A-Za-z_$][\w$]*)|([^A-Za-z_$\d"'`\/<]+|.)/g
+  let out = "", m
+  while ((m = re.exec(line))) {
+    const [t, com, str, num, tag, fn, id] = m
+    if (com) out += `<span class="t-com">${esc(t)}</span>`
+    else if (str) out += `<span class="t-str">${esc(t)}</span>`
+    else if (num) out += `<span class="t-num">${t}</span>`
+    else if (tag) out += `&lt;${tag[1]==="/"?"/":""}<span class="t-tag">${esc(tag.replace(/^<\/?/,""))}</span>`
+    else if (fn) out += KW.has(t)?`<span class="t-kw">${t}</span>`:CTL.has(t)?`<span class="t-ctl">${t}</span>`:/^[A-Z]/.test(t)?`<span class="t-ty">${t}</span>`:`<span class="t-fn">${t}</span>`
+    else if (id) out += KW.has(t)?`<span class="t-kw">${t}</span>`:CTL.has(t)?`<span class="t-ctl">${t}</span>`:LIT.has(t)?`<span class="t-kw">${t}</span>`:/^[A-Z]/.test(t)?`<span class="t-ty">${t}</span>`:`<span class="t-var">${t}</span>`
+    else out += esc(t)
+  }
+  return out
+}
+function hlHttp(txt){
+  return txt.split("\n").map(l=>{
+    if (/^(POST|GET|HTTP)/.test(l)) return l.replace(/^(\S+)(.*)$/,(a,b,c)=>`<span class="t-meth">${esc(b)}</span>${esc(c)}`)
+    if (/^[\w-]+:/.test(l)) return l.replace(/^([\w-]+)(:.*)$/,(a,b,c)=>`<span class="t-attr">${esc(b)}</span>${esc(c)}`)
+    return esc(l).replace(/(&quot;|")([^"]*)(")(\s*:)?/g,(a,q1,s,q2,colon)=>colon?`<span class="t-var">"${s}"</span>:`:`<span class="t-str">"${s}"</span>`).replace(/\b(\d+)\b/g,'<span class="t-num">$1</span>')
+  }).join("\n")
+}
+// resolve focus ranges and callout lines
+const LINES = {}
+for (const f in FILES) LINES[f] = FILES[f].split("\n")
+for (const s of STEPS) {
+  if (!s.file) continue
+  const L = LINES[s.file]
+  s.a = L.findIndex(l => l.includes(s.from)) + 1
+  s.b = s.a + s.count - 1
+  s.cl = (s.callouts||[]).map(([needle, text], i) => ({n:i+1, line: L.findIndex((l,j)=>j>=s.a-1 && l.includes(needle)) + 1, text}))
+}
+const N = STEPS.length
+const $ = id => document.getElementById(id)
+const pg = $("pg"), story = $("story"), sthead = $("sthead"), sbody = $("sbody")
+let cur = -1, seen = new Set(), curFile = null, tab = 0
+
+// route
+function renderRoute(){
+  let html = "", lane = null
+  STEPS.forEach((s,i)=>{
+    if (s.lane !== lane) { if (lane !== null) html += "</div></div>"; lane = s.lane; html += `<div class="lane"><span class="ln-h">${s.lane}</span><div class="row">` }
+    else html += `<span class="rlink"></span>`
+    html += `<button class="rchip${i===cur?" on":""}${seen.has(i)?" seen":""}" data-go="${i}"><span class="d">${i+1}</span><span class="${s.file?"fn":""}">${s.short}</span>${s.thread?'<span class="q" title="1 question"></span>':""}</button>`
+  })
+  $("route").innerHTML = html + "</div></div>"
+  const rc = document.querySelector(".route"), on = rc.querySelector(".rchip.on")
+  if (on && (on.offsetLeft < rc.scrollLeft || on.offsetLeft + on.offsetWidth > rc.scrollLeft + rc.clientWidth)) rc.scrollTo({left: on.offsetLeft - 40})
+}
+// story
+function threadHtml(t){
+  return `<div class="thread">${t.map(([k,who,time,body])=>`<div class="msg"><span class="disc ${k}">${k==="you"?"You":"CL"}</span><div><div class="who"><b class="${k==="cl"?"cl":""}">${who}</b>${k==="you"?"asked on step 3":""}<time>${time}</time></div><div class="md">${refs(body.startsWith("<p>")?body:`<p>${body}</p>`)}</div></div></div>`).join("")}</div>`
+}
+const refs = t => t.replace(/step (\d)/g,(a,n)=>`<a class="sref" data-go="${n-1}">step ${n}</a>`)
+const OPEN = new URLSearchParams(location.search).get("open")
+function renderStory(){
+  story.innerHTML = `<div class="intro"><div class="row2"><span class="disc you">You</span><div class="qq">How does paying an invoice work end to end, and what stops it from charging twice?</div></div><div class="row2 ans"><span class="disc cl">CL</span><p><b style="color:var(--text)">Short answer:</b> each click makes a one-time key, and the server marks the invoice <code>pending</code> before it charges, so a retry, a second click or a second tab cannot charge twice. The provider's webhook is what finally marks it paid. Eight steps follow the money.</p></div></div>` + STEPS.map((s,i)=>`<article class="step" data-n="${i}" id="st${i}" tabindex="0" aria-label="Step ${i+1}: ${s.title}">
+   <span class="snum">${i+1}</span><div>
+   <div class="sfile">${s.file?`${s.file} · ${s.a}–${s.b}`:s.kind==="call"?"Example call · reported by claude":"Recap"}</div>
+   <h3>${s.title}</h3><div class="md">${refs(s.body)}</div>
+   ${s.cl&&s.cl.length?`<ol class="callouts">${s.cl.map(c=>`<li data-s="${i}" data-l="${c.line}"><span class="bub">${c.n}</span><span>${refs(c.text)}</span></li>`).join("")}</ol>`:""}
+   ${s.thread?`<button class="qchip" data-th="${i}" aria-expanded="${!!OPEN}"><span class="disc you">You</span>1 question · answered by claude ${OPEN?"▴":"▾"}</button><div class="thwrap" ${OPEN?"":"hidden"}>${threadHtml(s.thread)}</div>`:""}
+   <div class="sact"><button class="btn txt">Ask about this step</button>${i<N-1?`<button class="next" data-go="${i+1}">Next: ${STEPS[i+1].title} ↓</button>`:""}</div>
+   </div></article>`).join("") + `<div class="end-note">End of the walkthrough. Marked read when you reach it.</div><div class="tend"></div>`
+}
+// stage
+function codeHtml(s, a, b){
+  const L = LINES[s.file], marks = {}
+  for (const c of s.cl) marks[c.line] = c.n
+  let h = ""
+  for (let i=a;i<=b;i++) h += `<div class="cline${i>=s.a&&i<=s.b?" f":""}" data-l="${i}"><span class="no">${i}</span><span class="mk">${marks[i]?`<span class="bub" data-s="${STEPS.indexOf(s)}" data-l="${i}">${marks[i]}</span>`:""}</span><span class="tx">${hl(L[i-1])||" "}</span></div>`
+  return h
+}
+function pathHtml(f){ const k=f.lastIndexOf("/"); return `<span class="path">${f.slice(0,k+1)}<b>${f.slice(k+1)}</b></span>` }
+function stageHead(s, i){
+  const prev = STEPS[i-1]
+  const from = prev && prev.file && s.file && prev.file!==s.file ? `<span class="from">from ${prev.short} →</span>` : ""
+  if (s.file) return `${from}${pathHtml(s.file)}<span class="chip mut">lines ${s.a}–${s.b} · a1b2c3d</span>${s.file.endsWith("client.ts")?'<span class="chip amb" title="The focus lines are unchanged; 2 lines were added above them">moved: lines 11–24 at HEAD</span>':""}<span class="sp"><button class="btn">Open file</button></span>`
+  if (s.kind==="call") return `<span class="path"><b>POST /api/invoices/:id/pay</b></span><span class="chip mut">example call</span>`
+  return `<span class="path" style="font-family:inherit"><b>The route, as a sequence</b></span><span class="chip mut">click a number to go to its step</span>`
+}
+function callHtml(){
+  return `<div class="callv"><div class="src"><span class="chip ag">Reported by claude</span>ran <span class="mono">npm test -- pay.spec</span> at <span class="mono">a1b2c3d</span> · not checked by PowerGit · ids shortened</div>
+  <div class="blk"><div class="bh">Request · sent by <span class="mono">call()</span>, step 3</div><pre>${hlHttp(CALL.request)}</pre></div>
+  <div class="blk"><div class="bh">Response<span class="tabs">${CALL.responses.map((r,i)=>`<button data-tab="${i}" aria-pressed="${i===tab}">${r[0]}</button>`).join("")}</span></div><pre>${hlHttp(CALL.responses[tab][1])}</pre></div></div>`
+}
+function mapSvg(){
+  const X=[95,300,500], H=["Browser","Server","Provider"], S=["PayButton · client.ts","routes · charge.ts","payments API"]
+  const msg=[[0,0,82,"click → payInvoice()",[1,2],"self"],[0,1,132,"POST /invoices/:id/pay",[3,4]],[1,1,174,"open → pending",[4],"self"],[1,2,222,"payments.create + key",[5]],[1,0,268,"200 pending",[6],"dash"],[2,1,320,"webhook payment.succeeded",[7]],[1,1,362,"pending → paid, emit",[7],"self"]]
+  let g=""
+  X.forEach((x,i)=>{g+=`<rect class="box" x="${x-78}" y="8" width="156" height="42" rx="6"/><text class="lh" x="${x}" y="26" text-anchor="middle">${H[i]}</text><text class="lsub" x="${x}" y="42" text-anchor="middle">${S[i]}</text><line class="life" x1="${x}" y1="50" x2="${x}" y2="392"/>`})
+  for (const [a,b,y,label,steps,k] of msg){
+    const xa=X[a], xb=X[b]
+    if (k==="self"){ g+=`<path class="arr" d="M${xa} ${y-10} h34 v20 h-34" marker-end="url(#ah)"/><text class="al" x="${xa+42}" y="${y+4}">${label}</text>` }
+    else { const dir = xb>xa?1:-1; g+=`<line class="arr${k==="dash"?" dash":""}" x1="${xa+dir*6}" y1="${y}" x2="${xb-dir*8}" y2="${y}" marker-end="url(#ah)"/><text class="al${label.includes("/")||label.includes("(")?" mono":""}" x="${(xa+xb)/2}" y="${y-7}" text-anchor="middle">${label}</text>` }
+    const dir2 = k==="self" ? -1 : (xb>xa?1:-1); steps.forEach((n,j)=>{ const cx = k==="self" ? xa-16-(steps.length-1-j)*20 : xa+dir2*(20+(dir2>0?j:steps.length-1-j)*20); g+=`<g class="m" data-go="${n-1}"><circle cx="${cx}" cy="${y}" r="9"/><text class="n" x="${cx}" y="${y+3.6}" text-anchor="middle">${n}</text></g>` })
+  }
+  return `<svg viewBox="0 0 600 400" role="img" aria-label="Sequence: browser, server and provider, with the walkthrough's steps on the arrows"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--text2)"/></marker></defs>${g}</svg>`
+}
+function renderStage(i, instant){
+  const s = STEPS[i]
+  sthead.innerHTML = stageHead(s, i)
+  const key = s.file || s.kind
+  const paint = () => {
+    if (s.file) {
+      const L = LINES[s.file]
+      sbody.innerHTML = `<div class="code focus" id="code">${codeHtml(s,1,L.length)}</div>`
+    } else if (s.kind==="call") sbody.innerHTML = callHtml()
+    else sbody.innerHTML = `<div class="mapv">${mapSvg()}</div>`
+    centerFocus(s, true)
+  }
+  if (key !== curFile) {
+    curFile = key
+    if (instant) { paint(); return }
+    sbody.classList.add("swap")
+    setTimeout(()=>{ paint(); requestAnimationFrame(()=>sbody.classList.remove("swap")) }, 140)
+  } else if (s.file) {
+    const code = $("code")
+    code.querySelectorAll(".cline").forEach(el=>{ const n=+el.dataset.l; el.classList.toggle("f", n>=s.a&&n<=s.b); const mk=el.querySelector(".mk"); const c=s.cl.find(c=>c.line===n); mk.innerHTML = c?`<span class="bub" data-s="${i}" data-l="${n}">${c.n}</span>`:"" })
+    centerFocus(s, false)
+  }
+}
+function centerFocus(s, instant){
+  const code = $("code"); if (!code || !s.file) return
+  const fa = code.querySelector(`.cline[data-l="${s.a}"]`), fb = code.querySelector(`.cline[data-l="${s.b}"]`)
+  const top = fa.offsetTop, h = fb.offsetTop + fb.offsetHeight - top
+  const y = Math.max(0, top - Math.max(24,(code.clientHeight - h)/2.6))
+  code.scrollTo({top:y, behavior: instant||matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})
+}
+// The stage follows the story only once scrolling settles when the file changes,
+// so a flick through five steps does not crossfade through five files.
+let stageTimer = 0
+function scheduleStage(i, instant){
+  clearTimeout(stageTimer)
+  const s = STEPS[i], key = s.file || s.kind
+  if (instant || key === curFile) { renderStage(i, instant); return }
+  stageTimer = setTimeout(()=>{ if (cur===i) renderStage(i) }, 140)
+}
+function activate(i, instant){
+  if (i===cur || i<0 || i>=N) return
+  cur = i; seen.add(i)
+  story.querySelectorAll(".step").forEach(el=>{ const on = +el.dataset.n===i; el.classList.toggle("on", on); if (on) el.setAttribute("aria-current","step"); else el.removeAttribute("aria-current") })
+  renderRoute(); scheduleStage(i, instant)
+  $("live").textContent = `Step ${i+1} of ${N}: ${STEPS[i].title}`
+  $("pnum").textContent = `Step ${i+1} of ${N}`
+  $("pfill").style.width = `${(i+1)/N*100}%`
+}
+function goTo(i){
+  i = Math.max(0, Math.min(N-1, i))
+  if (pg.dataset.layout==="b" || pg.classList.contains("narrow")) { const el=$("nb"+i); if (el) $("nb").scrollTo({top: el.offsetTop-8}); return }
+  const el = $("st"+i); story.scrollTo({top: el.offsetTop - 6})
+  activate(i)
+}
+let raf = 0
+story.addEventListener("scroll", ()=>{ cancelAnimationFrame(raf); raf = requestAnimationFrame(()=>{
+  const line = story.scrollTop + story.clientHeight*0.3
+  let best = 0
+  story.querySelectorAll(".step").forEach(el=>{ if (el.offsetTop <= line) best = +el.dataset.n })
+  activate(best)
+})})
+$("nb").addEventListener("scroll", ()=>{ const nb=$("nb"), line=nb.scrollTop+nb.clientHeight*0.3; let best=0; nb.querySelectorAll(".nbs").forEach((el,i)=>{ if (el.offsetTop<=line) best=i }); if (best!==cur){ cur=best; seen.add(best); renderRoute() } })
+// notebook
+function renderNb(){
+  $("nbin").innerHTML = STEPS.map((s,i)=>{
+    let fig = ""
+    if (s.file) { const a=Math.max(1,s.a-2), b=Math.min(LINES[s.file].length,s.b+2); fig = `<div class="nbcode"><div class="bh">${pathHtml(s.file)}<span style="margin-left:auto">lines ${s.a}–${s.b} · a1b2c3d</span></div><div class="lines">${codeHtml(s,a,b)}</div><button class="more">Show the whole file (${LINES[s.file].length} lines)</button></div>` }
+    else if (s.kind==="call") fig = `<div class="nbcode"><div class="bh">Request and response · reported by claude from <span class="mono">npm test -- pay.spec</span>, not checked by PowerGit</div><div class="lines" style="padding:8px 12px;white-space:pre-wrap">${hlHttp(CALL.request)}\n\n${hlHttp(CALL.responses[0][1])}</div></div>`
+    else fig = `<div class="nbmap">${mapSvg()}</div>`
+    return `<article class="nbs" id="nb${i}"><div class="hd"><span class="snum" style="background:var(--primary);color:var(--onp)">${i+1}</span><div style="flex:1"><div class="sfile">${s.lane}${s.file?" · "+s.file:""}</div><h3>${s.title}</h3><div class="md">${refs(s.body)}</div>${fig}${s.cl&&s.cl.length?`<ol class="callouts">${s.cl.map(c=>`<li><span class="bub">${c.n}</span><span>${refs(c.text)}</span></li>`).join("")}</ol>`:""}${s.thread?threadHtml(s.thread):""}</div></div></article>`
+  }).join("")
+}
+// hot links between callouts and lines
+function hot(sIdx, line, on){
+  if (+sIdx!==cur) return
+  document.querySelectorAll(`#code .cline[data-l="${line}"]`).forEach(el=>el.classList.toggle("hot",on))
+  story.querySelectorAll(`.callouts li[data-s="${sIdx}"][data-l="${line}"]`).forEach(el=>el.classList.toggle("hot",on))
+}
+pg.addEventListener("mouseover", e=>{ const t=e.target.closest("[data-l][data-s]"); if (t) hot(t.dataset.s,t.dataset.l,true) })
+pg.addEventListener("mouseout", e=>{ const t=e.target.closest("[data-l][data-s]"); if (t) hot(t.dataset.s,t.dataset.l,false) })
+pg.addEventListener("click", e=>{
+  const g = e.target.closest("[data-go]"); if (g) { goTo(+g.dataset.go); return }
+  const th = e.target.closest("[data-th]"); if (th) { const w = th.nextElementSibling, open = w.hidden; w.hidden = !open; th.setAttribute("aria-expanded", String(open)); th.lastChild.textContent = ` 1 question · answered by claude ${open?"▴":"▾"}`; return }
+  const tb = e.target.closest("[data-tab]"); if (tb) { tab=+tb.dataset.tab; sbody.innerHTML = callHtml(); return }
+  const c = e.target.closest(".callouts li[data-l]"); if (c) { const el=document.querySelector(`#code .cline[data-l="${c.dataset.l}"]`); if (el) el.scrollIntoView({block:"center",behavior:"smooth"}) }
+  if (e.target.closest(".irow[data-open]")) setLayout("a")
+  if (e.target.closest("#back")) setLayout("i")
+})
+pg.addEventListener("keydown", e=>{
+  if (pg.dataset.layout==="i") return
+  if (e.key===" " && !e.shiftKey && pg.dataset.layout==="a") {
+    e.preventDefault()
+    const el = $("st"+cur), end = el.offsetTop + el.offsetHeight
+    if (end > story.scrollTop + story.clientHeight - 24) story.scrollBy({top: story.clientHeight*0.8}); else goTo(cur+1)
+    return
+  }
+  if (["j","ArrowDown"," "].includes(e.key) && !e.shiftKey) { e.preventDefault(); goTo(cur+1) }
+  if (["k","ArrowUp"].includes(e.key) || (e.key===" "&&e.shiftKey)) { e.preventDefault(); goTo(cur-1) }
+})
+// controls
+function press(ids, on){ ids.forEach(id=>$(id).setAttribute("aria-pressed", String(id===on))) }
+function setLayout(l){ pg.dataset.layout=l; press(["lA","lB","lI"], {a:"lA",b:"lB",i:"lI"}[l]); if (l==="a"){ const i=cur; cur=-1; curFile=null; activate(Math.max(0,i), true) } }
+function setMode(m){ pg.dataset.mode=m; press(["mL","mD"], m==="light"?"mL":"mD") }
+$("lA").onclick=()=>setLayout("a"); $("lB").onclick=()=>setLayout("b"); $("lI").onclick=()=>setLayout("i")
+$("mL").onclick=()=>setMode("light"); $("mD").onclick=()=>setMode("dark")
+const rootTheme = document.documentElement.dataset.theme
+if (rootTheme==="dark" || (!rootTheme && matchMedia("(prefers-color-scheme: dark)").matches)) setMode("dark")
+const qp = new URLSearchParams(location.search)
+renderStory(); renderNb(); activate(0, true)
+const sizeObs = new ResizeObserver(()=>pg.classList.toggle("narrow", pg.clientWidth < 1100))
+sizeObs.observe(pg)
+if (qp.get("mode")) setMode(qp.get("mode"))
+if (qp.get("layout")) setLayout(qp.get("layout"))
+if (qp.get("step")) { const i=+qp.get("step"); requestAnimationFrame(()=>goTo(i)) }
+}
+</script>
+</body>
+</html>

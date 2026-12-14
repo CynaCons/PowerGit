@@ -9,8 +9,9 @@
 // highlight.ts' tokenizeLines as spans (never innerHTML); links exist only
 // for http:/https: and open through the shell's openExternal — every other
 // scheme renders as plain text.
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import Box from "@mui/material/Box"
+import { MarkdownLinks } from "./markdownLinks"
 import Button from "@mui/material/Button"
 import { useTheme } from "@mui/material/styles"
 import ReactMarkdown, { type Components } from "react-markdown"
@@ -108,11 +109,29 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
   )
 }
 
+function InAppLink({ href, children }: { href: string; children: React.ReactNode }) {
+  const follow = useContext(MarkdownLinks)
+  if (!follow) return <>{children}</>
+  return (
+    <a
+      href={href}
+      data-testid="markdown-step-link"
+      onClick={(e: React.MouseEvent) => {
+        e.preventDefault()
+        follow(href)
+      }}
+    >
+      {children}
+    </a>
+  )
+}
+
 const components: Components = {
   // Only http/https become links, and they open through the shell (Tauri's
   // opener, window.open in a browser) — a plain href would navigate the
   // Tauri webview away from the app. Everything else is plain text.
   a({ href, children }) {
+    if (href?.startsWith("#")) return <InAppLink href={href}>{children}</InAppLink>
     if (!href || !/^https?:\/\//.test(href)) return <>{children}</>
     return (
       <a

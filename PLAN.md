@@ -1224,7 +1224,7 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Open AppDir permissions before the AppImage repack. [agent: claude]
 - [x] Release v0.22.12: Linux build and updater manifest pass in CI. [agent: claude]
 
-### v0.22.13 — Code in the review reads as code: comments, tags, languages (current) (ACTIVE)
+### v0.22.13 — Code in the review reads as code: comments, tags, languages
 **Goal:** Owner: comments in the review look less like plain text.
 - [x] Comments in slate italics, doc tags violet, TODO-style tags labelled. [agent: claude]
 - [x] Quieter changed-line tint with a gutter bar in both diffs. [agent: claude]
@@ -1233,6 +1233,18 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Gate: unit, lint, diff and review e2e, light and dark look. [agent: claude]
 - [ ] Owner ticks: comments and code read clearly in the review. [agent: claude]
 - [x] Release as v0.22.14 after fixing the Windows zip packaging. [agent: claude]
+
+## v0.23 — Guided code walkthroughs
+
+### v0.23.0 — Guided code walkthroughs (current) (ACTIVE)
+**Goal:** Owner (2026-12-13): an agent shows how a feature works as code snippets in sequence with explanations; 2026-12-14: "You can build it and release it."
+- [x] Design, prototype and independent review (docs/design/walkthroughs.md). [agent: claude]
+- [x] Engine: walkthroughs pinned to a commit, steps, questions, drift; tests. [agent: claude]
+- [x] MCP: walkthrough_open, add_steps, update_step, remove_step, answer, wait, get, close. [agent: claude]
+- [x] Reader: story beside a code stage, route strip, calls, questions, notebook, export. [agent: claude]
+- [x] Gate: engine suite, unit, lint, walkthrough + review + shell e2e, light and dark look. [agent: claude]
+- [ ] Release v0.23.0. [agent: claude]
+- [ ] Owner ticks: a walkthrough explains a feature without reading the code alone. [agent: claude]
 
 ## Backlog
 - Drop leftover 2021 origin branches

@@ -1,4 +1,6 @@
 // Wire types shared with src/engine/PowerGit.Engine/Dtos.cs.
+import type { Walkthrough } from "./walkthroughTypes"
+export type * from "./walkthroughTypes"
 
 export type Health = {
   engine: string
@@ -159,8 +161,10 @@ export type AgentReviewSummary = {
   turn?: AgentReviewTurn
   board?: string | null
   lastRead?: string | null
-  /** v0.22.0: "plan" for a branch plan (fileCount is then its step count). */
-  kind?: "plan" | null
+  /** v0.22.0: "plan" for a branch plan (fileCount is then its step count); v0.23.0: "walkthrough" (its step count too). */
+  kind?: "plan" | "walkthrough" | null
+  /** v0.23.0: a walkthrough the agent is still writing. */
+  writing?: boolean
   /** v0.22.9: when the review was closed (dismissed); it then leaves the inbox's lists. */
   closedAt?: string | null
 }
@@ -190,6 +194,8 @@ export type AgentReviewRound = {
   removed: string[]
   /** v0.22.0: a branch plan's round carries the checked plan instead of files. */
   plan?: BranchPlan | null
+  /** v0.23.0: a walkthrough's round carries its steps. */
+  walkthrough?: Walkthrough | null
 }
 /** v0.22.0: one step of a branch plan as the agent wrote it. */
 export type BranchPlanSpec = {

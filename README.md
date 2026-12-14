@@ -36,6 +36,10 @@ Claude Code, Codex and other agents can bring their work to you:
 - **Branch plans.** Before an agent rebases, merges or cherry-picks, it shows
   you the plan on your own graph. PowerGit checks every step with git and
   predicts conflicts before anything moves.
+- **Guided walkthroughs.** Ask an agent how a feature works and it answers
+  with a walkthrough: the code in the order it runs, one idea per step, the
+  lines that matter lit beside its explanation, example calls and a recap
+  of the route. You ask about any step and the answer lands under it.
 - **A channel to talk on.** While you review, you ask the agent questions and
   it answers on the line you asked about.
 
@@ -270,7 +274,7 @@ its behavioural reference, but shares no code with it:
 | UI | Windows Forms | React and Material UI in a Tauri shell |
 | Platforms | Windows | Windows and Linux |
 | Install | Installer | Installer, portable zip, AppImage |
-| Agents | None | MCP server: reviews, branch plans, channel |
+| Agents | None | MCP server: reviews, branch plans, walkthroughs, channel |
 
 ## License
 

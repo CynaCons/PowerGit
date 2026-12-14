@@ -381,8 +381,10 @@ public sealed partial class GitHost
     private static string Timestamp() => DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
     // v0.22.0: a branch plan counts its steps where a review counts files.
     private static AgentReviewSummaryDto ToSummary(AgentReviewDto s) =>
-        new(s.Id, s.Mode, s.Title, s.Agent, s.Branch, s.Kind == "plan" ? LatestRound(s)?.Plan?.Steps.Count ?? 0 : s.Files.Count,
-            s.Status, s.Unread, s.CreatedAt, s.UpdatedAt, LatestRound(s)?.N ?? 1, TurnOf(s), s.Board, Kind: s.Kind, ClosedAt: s.ClosedAt);
+        new(s.Id, s.Mode, s.Title, s.Agent, s.Branch,
+            s.Kind == "plan" ? LatestRound(s)?.Plan?.Steps.Count ?? 0 : s.Kind == WalkthroughKind ? WalkthroughOf(s)?.Steps.Count ?? 0 : s.Files.Count,
+            s.Status, s.Unread, s.CreatedAt, s.UpdatedAt, LatestRound(s)?.N ?? 1, TurnOf(s), s.Board, Kind: s.Kind, ClosedAt: s.ClosedAt,
+            Writing: WalkthroughOf(s) is { Done: false } && s.Status == "pending");
 }
 
 public sealed class AgentReviewStateException(string message) : InvalidOperationException(message);

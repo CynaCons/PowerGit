@@ -10,6 +10,7 @@ import { AgentReviewInbox } from "./AgentReviewInbox"
 import { AgentReviewSession } from "./AgentReviewSession"
 import { ReviewScreen } from "./ReviewScreen"
 import { PlanScreen } from "./plan/PlanScreen"
+import { WalkthroughScreen } from "./walkthrough/WalkthroughScreen"
 
 // The agent reviews take the whole window except the rail (v0.21.3, owner
 // 2026-10-13: "should we go full view instead of just the bottom panels?"):
@@ -57,6 +58,16 @@ export function AgentReviewsView({
       ) : session.kind === "plan" && session.rounds?.at(-1)?.plan ? (
         // v0.22.0: a branch plan has its own screen.
         <PlanScreen
+          key={session.id}
+          engine={engine}
+          session={session}
+          reload={reload}
+          onBack={onList}
+          onChanged={changed}
+        />
+      ) : session.kind === "walkthrough" && session.rounds?.at(-1)?.walkthrough ? (
+        // v0.23.0: a guided code walkthrough reads as a story beside its code.
+        <WalkthroughScreen
           key={session.id}
           engine={engine}
           session={session}
