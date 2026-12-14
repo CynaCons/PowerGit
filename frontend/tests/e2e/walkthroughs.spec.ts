@@ -146,12 +146,34 @@ test.describe("walkthroughs", () => {
       await expect(stage).toHaveAttribute("data-stage", "file:src/store.ts")
       await expect(stage.locator('[data-line="5"]')).toHaveAttribute("data-lit", "true")
 
-      // The route strip goes back to step 2.
-      await page.locator('[data-testid="walkthrough-route-step"][data-step="s2"]').click()
+      // v0.23.2, owner: "I don't need to click on the one at the top. It can
+      // be read-only. I would prefer to click on the steps on the left." The
+      // progress line only shows where he is; a click on it goes nowhere.
+      const routeStep = (id: string) => page.locator(`[data-testid="walkthrough-route-step"][data-step="${id}"]`)
+      await expect(routeStep("s3")).toHaveAttribute("aria-current", "step")
+      await expect(page.getByTestId("walkthrough-route-count")).toHaveText("Step 3 of 3")
+      await routeStep("s1").click({ force: true })
+      await expect(page.getByTestId("walkthrough-route").locator("button, a, [tabindex]")).toHaveCount(0)
+      await expect(screen).toHaveAttribute("data-staged", "s3")
+
+      // A click on step 2 of the story goes to it: read, staged, and marked above.
+      const step2 = page.locator('[data-testid="walkthrough-step"][data-step="s2"]')
+      await step2.getByTestId("walkthrough-step-head").click()
+      await expect(screen).toHaveAttribute("data-staged", "s2")
+      await expect(screen).toHaveAttribute("data-reading", "s2")
+      await expect(step2).toHaveAttribute("data-active", "true")
+      await expect(routeStep("s2")).toHaveAttribute("aria-current", "step")
+      await expect(stage).toHaveAttribute("data-stage", "file:src/routes.ts")
+
+      // The keyboard does the same from a step's heading.
+      const step1 = page.locator('[data-testid="walkthrough-step"][data-step="s1"]')
+      await step1.getByTestId("walkthrough-step-head").focus()
+      await page.keyboard.press("Enter")
+      await expect(screen).toHaveAttribute("data-staged", "s1")
+      await step2.locator("p").first().click()
       await expect(screen).toHaveAttribute("data-staged", "s2")
 
       // Ask about step 2; the agent answers under the question.
-      const step2 = page.locator('[data-testid="walkthrough-step"][data-step="s2"]')
       await step2.getByTestId("walkthrough-ask").click()
       await page.getByTestId("walkthrough-ask-input").fill("Why not a 422 here?")
       await page.getByTestId("walkthrough-ask-send").click()

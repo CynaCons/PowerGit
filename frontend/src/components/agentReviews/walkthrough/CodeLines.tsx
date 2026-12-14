@@ -4,6 +4,7 @@ import type { Token } from "../../../highlight"
 import type { WalkthroughStep } from "../../../engine"
 import { codeTokens } from "../../codeTokens"
 import { LINE_PX, bubbleSx } from "./codeStyle"
+import { EASE, TONE_MS } from "./motion"
 import { litLines, type ShownLines } from "./walkthroughModel"
 
 // v0.23.0: a walkthrough's code, as the stage and the notebook show it: line
@@ -46,7 +47,11 @@ export const CodeLines = forwardRef<
           borderLeftColor: isLit ? "var(--pg-grid-sel-border)" : "transparent",
           bgcolor: hot === n ? "var(--pg-agent-bg)" : isLit ? "var(--pg-review-ok-bg)" : "transparent",
           opacity: isLit || hot === n || step.kind !== "code" ? 1 : 0.42,
-          transition: "opacity 220ms ease, background-color 220ms ease",
+          // v0.23.2: the highlight moves from one step's lines to the next's
+          // (tint, bar and dimming together) instead of the bar snapping.
+          transition: ["opacity", "background-color", "border-left-color"]
+            .map((p) => `${p} ${TONE_MS}ms ${EASE}`)
+            .join(", "),
           "@media (prefers-reduced-motion: reduce)": { transition: "none" },
         }}
       >

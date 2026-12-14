@@ -1246,13 +1246,21 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Release v0.23.0. [agent: claude]
 - [ ] Owner ticks: a walkthrough explains a feature without reading the code alone. [agent: claude]
 
-### v0.23.1 — Walkthroughs: images and HTML (current) (ACTIVE)
+### v0.23.1 — Walkthroughs: images and HTML
 **Goal:** Owner (2026-12-14): "can we also enable agents to embed HTML or images in the walkthrough?"
 - [x] Engine + MCP: image steps (repo, local file, base64) stored by content; html steps. [agent: claude]
 - [x] Reader: pictures and sandboxed pages with no scripts or network, stage and notebook. [agent: claude]
 - [x] Gate: engine suite, unit, lint, walkthrough + shell e2e, light and dark look. [agent: claude]
 - [x] Release v0.23.1. [agent: claude]
 - [ ] Owner ticks: agents show pictures and pages in a walkthrough. [agent: claude]
+
+### v0.23.2 — Walkthroughs: click the steps, smoother reading (current) (ACTIVE)
+**Goal:** Owner (2026-12-14): "I would prefer to click on the steps on the left ... The scrolling should feel ... better, maybe better animation for the transitioning".
+- [x] Steps on the left navigate; the top becomes a read-only progress line. [agent: claude]
+- [x] Gliding scroll with hysteresis; stage crossfades; highlight moves within a file. [agent: claude]
+- [x] Gate: engine suite, unit, lint, walkthrough + shell e2e, light and dark look. [agent: claude]
+- [ ] Release v0.23.2. [agent: claude]
+- [ ] Owner ticks: walkthroughs read smoothly and steps are clicked on the left. [agent: claude]
 
 ## Backlog
 - Drop leftover 2021 origin branches

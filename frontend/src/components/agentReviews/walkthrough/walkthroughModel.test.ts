@@ -13,6 +13,7 @@ import {
   sequenceOf,
   shownLines,
   stageKey,
+  steadyIndex,
   startIndex,
   stepOfHref,
   toMarkdown,
@@ -59,6 +60,18 @@ describe("walkthrough model", () => {
     expect(activeIndex([0, 400, 900], 0, 1000)).toBe(0)
     expect(activeIndex([0, 400, 900], 150, 1000)).toBe(1)
     expect(activeIndex([0, 400, 900], 700, 1000)).toBe(2)
+  })
+
+  it("holds the step being read until the line is clearly past a boundary", () => {
+    // Step 2 starts at 400; the reading line (30% of 1000) meets it at scrollTop 100.
+    const tops = [0, 400, 900]
+    expect(steadyIndex(tops, 110, 1000, 0)).toBe(0)
+    expect(steadyIndex(tops, 130, 1000, 0)).toBe(1)
+    expect(steadyIndex(tops, 90, 1000, 1)).toBe(1)
+    expect(steadyIndex(tops, 70, 1000, 1)).toBe(0)
+    // A long scroll still lands on the step under the line.
+    expect(steadyIndex(tops, 700, 1000, 0)).toBe(2)
+    expect(steadyIndex(tops, 0, 1000, 2)).toBe(0)
   })
 
   it("keys the stage by file, call or route", () => {
