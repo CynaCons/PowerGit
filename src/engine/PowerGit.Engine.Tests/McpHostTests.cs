@@ -42,6 +42,41 @@ public sealed class McpHostTests
     }
 
     [Fact]
+    public async Task A_walkthrough_opens_answers_and_refuses_bad_steps_over_mcp()
+    {
+        await using Harness h = await Harness.Start(); await using Client c = await h.Connect();
+        h.Repo.Write("pay.ts", "export function pay(id) {\n  return charge(id)\n}\n");
+        h.Repo.StageAndCommit("pay");
+        JsonElement opened = await c.Tool("walkthrough_open", new
+        {
+            repo_path = h.Repo.Dir, title = "How paying works", answer = "pay charges once.", agent = "claude",
+            steps = new object[]
+            {
+                new { title = "pay charges", body = "See [[s2]].", file = "pay.ts", lines = new[] { 1, 3 }, focus = new[] { new[] { 2, 2 } }, callouts = new[] { new { line = 2, body = "The one call." } } },
+                new { title = "One call", body = "On the wire.", kind = "call", call = new { request = "POST /pay", responses = new[] { new { label = "200", body = "{}" } }, source = "npm test" } },
+            },
+        });
+        string id = opened.GetProperty("walkthrough_id").GetString()!;
+        Assert.Equal(["s1", "s2"], opened.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("id").GetString()));
+        Assert.Equal("unchanged", opened.GetProperty("steps")[0].GetProperty("drift").GetString());
+
+        h.Host.AskWalkthrough(id, new("s1", "Why here?"));
+        JsonElement waited = await c.Tool("walkthrough_wait", new { repo_path = h.Repo.Dir, walkthrough_id = id, timeout_ms = 1000 });
+        Assert.False(waited.GetProperty("timed_out").GetBoolean());
+        JsonElement question = waited.GetProperty("questions")[0];
+        Assert.True(question.GetProperty("open").GetBoolean());
+        JsonElement answered = await c.Tool("walkthrough_answer", new { repo_path = h.Repo.Dir, walkthrough_id = id, question = question.GetProperty("id").GetString(), body = "Because." });
+        Assert.False(answered.GetProperty("questions")[0].GetProperty("open").GetBoolean());
+
+        JsonElement bad = await c.Call("tools/call", new { name = "walkthrough_add_steps", arguments = new { repo_path = h.Repo.Dir, walkthrough_id = id, steps = new[] { new { title = "x", body = "y", file = "pay.ts", lines = new[] { 2, 9 } } } } });
+        Assert.True(bad.GetProperty("isError").GetBoolean());
+        Assert.Contains("step s3: pay.ts has 3 lines", bad.GetProperty("content")[0].GetProperty("text").GetString());
+
+        JsonElement closed = await c.Tool("walkthrough_close", new { repo_path = h.Repo.Dir, walkthrough_id = id });
+        Assert.NotEqual(JsonValueKind.Null, closed.GetProperty("closed_at").ValueKind);
+    }
+
+    [Fact]
     public async Task Open_list_and_get_return_a_clean_persisted_session()
     {
         await using Harness h = await Harness.Start(); await using Client c = await h.Connect();

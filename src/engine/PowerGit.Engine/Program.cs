@@ -709,7 +709,8 @@ repo.MapGet("/agent-reviews/{sid}", (string sid, GitHost git) =>
     {
         AgentReviewDto? session = git.GetAgentReview(sid);
         // v0.22.0: a branch plan reads with what moved and what has run.
-        return session is null ? Results.Json(new ErrorResponse("agent review session not found"), statusCode: 404) : Results.Ok(git.WithBranchPlanState(session));
+        // v0.23.0: a walkthrough reads with each step's drift against HEAD.
+        return session is null ? Results.Json(new ErrorResponse("agent review session not found"), statusCode: 404) : Results.Ok(git.WithWalkthroughState(git.WithBranchPlanState(session)));
     }
     catch (InvalidOperationException ex) { return Results.Json(new ErrorResponse(ex.Message), statusCode: 400); }
 });
@@ -830,6 +831,35 @@ repo.MapPost("/branch-plans/{sid}/prs", (string sid, BranchPlanPrDto body, GitHo
 
 repo.MapPost("/branch-plans/{sid}/recheck", (string sid, GitHost git) =>
     AgentReviewCall(() => git.RecheckBranchPlan(sid)));
+
+// v0.23.0: walkthroughs (GitHost.Walkthroughs.cs). A walkthrough is an agent
+// review of kind "walkthrough": the review's routes read, close and board it.
+repo.MapPost("/walkthroughs", (WalkthroughRequest body, GitHost git) =>
+{
+    try { return Results.Json(git.CreateWalkthrough(body), statusCode: StatusCodes.Status201Created); }
+    catch (InvalidOperationException ex) { return Results.Json(new ErrorResponse(ex.Message), statusCode: 400); }
+});
+
+repo.MapPost("/walkthroughs/{sid}/steps", (string sid, WalkthroughAddRequest body, GitHost git) =>
+    AgentReviewCall(() => git.AddWalkthroughSteps(sid, body)));
+
+repo.MapPut("/walkthroughs/{sid}/steps/{step}", (string sid, string step, WalkthroughUpdateRequest body, GitHost git) =>
+    AgentReviewCall(() => git.UpdateWalkthroughStep(sid, step, body)));
+
+repo.MapDelete("/walkthroughs/{sid}/steps/{step}", (string sid, string step, GitHost git) =>
+    AgentReviewCall(() => git.RemoveWalkthroughStep(sid, step)));
+
+repo.MapPost("/walkthroughs/{sid}/questions", (string sid, WalkthroughQuestionRequest body, GitHost git) =>
+    AgentReviewCall(() => git.AskWalkthrough(sid, body)));
+
+repo.MapPost("/walkthroughs/{sid}/questions/{cid}/answers", (string sid, string cid, WalkthroughAnswerRequest body, GitHost git) =>
+    AgentReviewCall(() => git.AnswerWalkthrough(sid, cid, body.Author, body.Body)));
+
+repo.MapPost("/walkthroughs/{sid}/position", (string sid, WalkthroughPositionRequest body, GitHost git) =>
+    AgentReviewCall(() => git.SetWalkthroughPosition(sid, body.Step)));
+
+repo.MapGet("/walkthroughs/{sid}/files", (string sid, GitHost git) =>
+    AgentReviewCall(() => git.WalkthroughFiles(sid)));
 
 repo.MapGet("/board/status", (GitHost git) => Results.Ok(git.BoardStatus()));
 

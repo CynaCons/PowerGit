@@ -47,6 +47,12 @@ public sealed partial class GitHost
 
     partial void AfterRoundOpened(AgentReviewDto session, AgentReviewRoundDto round)
     {
+        // v0.23.0: a walkthrough says what it explains and how to answer.
+        if (session.Kind == WalkthroughKind && round.Walkthrough is { } walk)
+        {
+            PostToBoard(session, BoardEvents, WalkthroughOpenedText(session, walk));
+            return;
+        }
         // v0.22.0: a branch plan's round says its steps and their risks.
         if (session.Kind == "plan" && round.Plan is not null)
         {
@@ -128,6 +134,9 @@ public sealed partial class GitHost
             PostToBoard(session, BoardHuman, $"Approved · review {Short(session.Id)} · round {round?.N ?? 1} · {accepted} of {total} changes accepted"
                 + (session.Resolution?.Summary is { Length: > 0 } note ? "\n" + note : ""));
         }
+        else if (session.Kind == WalkthroughKind)
+            PostToBoard(session, session.Reason == "owner" ? BoardHuman : BoardEvents, $"Walkthrough closed · {Short(session.Id)}"
+                + (session.Resolution?.Summary is { Length: > 0 } walkNote ? "\n" + walkNote : ""));
         else if (session.Status == "cancelled" && session.Reason == "owner")
             PostToBoard(session, BoardHuman, $"Cancelled · {(session.Kind == "plan" ? "plan" : "review")} {Short(session.Id)}"
                 + (session.Resolution?.Summary is { Length: > 0 } message ? "\n" + message : ""));
@@ -216,7 +225,12 @@ public sealed partial class GitHost
             if (at < 0) throw new KeyNotFoundException($"no comment {comment}");
             if (threads[at].Kind == "withdrawn") throw new AgentReviewStateException($"{comment} was withdrawn");
             PowerChannel board = Board() ?? throw new InvalidOperationException(BoardStatus().Reason ?? "powerchannel not available");
-            string where = threads[at].Path == "plan" ? $"step {threads[at].Line[1..]}" : $"{threads[at].Path}:{threads[at].Line[1..]}";
+            string where = threads[at].Path switch
+            {
+                "plan" => $"step {threads[at].Line[1..]}",
+                WalkthroughPath => $"step {threads[at].Line}",
+                _ => $"{threads[at].Path}:{threads[at].Line[1..]}",
+            };
             PowerChannel.Message posted = board.Post(BoardHuman, session.Board, $"{comment} · {where}\n{text}");
             threads[at] = threads[at] with { Replies = [.. threads[at].Replies, new(BoardHuman, text, Timestamp(), posted.Id)] };
             WriteAgentReview(session with { Comments = threads, UpdatedAt = Timestamp() });

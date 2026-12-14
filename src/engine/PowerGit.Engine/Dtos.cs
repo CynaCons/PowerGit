@@ -111,7 +111,7 @@ public sealed record AgentReviewChangeDto(
 public sealed record AgentReviewRoundDto(
     int N, string OpenedAt, string? SentAt, string? Note,
     IReadOnlyList<AgentReviewFileDto> Files, IReadOnlyList<AgentReviewChangeDto> Changes,
-    IReadOnlyList<string> Removed, BranchPlanPreviewDto? Plan = null);
+    IReadOnlyList<string> Removed, BranchPlanPreviewDto? Plan = null, WalkthroughDto? Walkthrough = null);
 public sealed record AgentReviewReplyDto(string Author, string Body, string At, long? BoardId);
 /// <summary>A comment with its id (c1, c2 …), the line key it sits on and the
 ///  agent's replies. Kind: round (sent with the round) or ask (posted at once);
@@ -125,7 +125,7 @@ public sealed record AgentReviewSummaryDto(
     string Id, string Mode, string Title, string? Agent, string? Branch,
     int FileCount, string Status, bool Unread, string CreatedAt, string UpdatedAt,
     int Round = 1, string? Turn = null, string? Board = null, string? LastRead = null, string? Kind = null,
-    string? ClosedAt = null);
+    string? ClosedAt = null, bool Writing = false);
 public sealed record AgentReviewRequest(
     string Mode, string Title, string? Why, string? Agent, string? Branch,
     string? Base, string? Head, bool? Worktree, IReadOnlyList<AgentReviewFileDto>? Files,

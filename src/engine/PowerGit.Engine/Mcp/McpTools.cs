@@ -5,9 +5,117 @@ namespace PowerGit.Engine.Mcp;
 public sealed class McpTools(RepoRegistry registry)
 {
     public static readonly string[] Names = ["agent_review_open", "agent_review_wait", "agent_review_get", "agent_review_list", "agent_review_cancel", "agent_review_close", "agent_review_revise", "agent_review_comment",
-        "branch_plan_preview", "branch_plan_open", "branch_plan_wait", "branch_plan_get", "branch_plan_revise", "branch_plan_cancel", "branch_plan_pr"];
+        "branch_plan_preview", "branch_plan_open", "branch_plan_wait", "branch_plan_get", "branch_plan_revise", "branch_plan_cancel", "branch_plan_pr",
+        "walkthrough_open", "walkthrough_add_steps", "walkthrough_update_step", "walkthrough_remove_step", "walkthrough_answer",
+        "walkthrough_wait", "walkthrough_get", "walkthrough_close"];
 
     private static readonly JsonSerializerOptions StepJson = new(JsonSerializerDefaults.Web);
+
+    // v0.23.0: walkthroughs (docs/agents/mcp-walkthroughs.md). A walkthrough is
+    // an agent review of kind "walkthrough"; these tools speak in steps (s1, s2 …).
+
+    public object WalkOpen(JsonElement args)
+    {
+        GitHost host = Host(args, out _);
+        AgentReviewDto session = host.CreateWalkthrough(new(Required(args, "title"), String(args, "question"), Required(args, "answer"),
+            String(args, "agent"), String(args, "at_sha"), Strings(args, "actors"), WalkSteps(args, required: true), String(args, "board"),
+            args.TryGetProperty("done", out JsonElement done) && done.ValueKind is JsonValueKind.True or JsonValueKind.False ? done.GetBoolean() : null));
+        return WalkPayload(host, session, false);
+    }
+
+    public object WalkAdd(JsonElement args)
+    {
+        GitHost host = Host(args, out _);
+        bool? done = args.TryGetProperty("done", out JsonElement d) && d.ValueKind is JsonValueKind.True or JsonValueKind.False ? d.GetBoolean() : null;
+        AgentReviewDto session = host.AddWalkthroughSteps(Required(args, "walkthrough_id"),
+            new(String(args, "after"), WalkSteps(args, required: done is null), String(args, "reply_to"), done));
+        return WalkPayload(host, session, false);
+    }
+
+    public object WalkUpdate(JsonElement args)
+    {
+        GitHost host = Host(args, out _);
+        if (!args.TryGetProperty("patch", out JsonElement patch) || patch.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("patch must be the whole step, as in walkthrough_open");
+        WalkthroughStepRequest step = JsonSerializer.Deserialize<WalkthroughStepRequest>(patch.GetRawText(), StepJson)!;
+        AgentReviewDto session = host.UpdateWalkthroughStep(Required(args, "walkthrough_id"), Required(args, "step"), new(step));
+        return WalkPayload(host, session, false);
+    }
+
+    public object WalkRemove(JsonElement args)
+    {
+        GitHost host = Host(args, out _);
+        return WalkPayload(host, host.RemoveWalkthroughStep(Required(args, "walkthrough_id"), Required(args, "step")), false);
+    }
+
+    public object WalkAnswer(JsonElement args)
+    {
+        GitHost host = Host(args, out _);
+        AgentReviewDto session = host.AnswerWalkthrough(Required(args, "walkthrough_id"), Required(args, "question"), String(args, "agent"), Required(args, "body"));
+        return WalkPayload(host, session, false);
+    }
+
+    public async Task<object> WalkWait(JsonElement args, CancellationToken ct)
+    {
+        GitHost host = Host(args, out _);
+        int timeout = args.TryGetProperty("timeout_ms", out JsonElement value) && value.TryGetInt32(out int parsed) ? parsed : 120_000;
+        AgentReviewWaitDto waited = await host.WaitWalkthrough(Required(args, "walkthrough_id"), timeout, ct);
+        return WalkPayload(host, waited.Session, waited.TimedOut);
+    }
+
+    public object WalkGet(JsonElement args)
+    {
+        GitHost host = Host(args, out _);
+        AgentReviewDto session = host.GetAgentReview(Required(args, "walkthrough_id")) ?? throw new KeyNotFoundException("walkthrough not found");
+        return WalkPayload(host, session, false);
+    }
+
+    public object WalkClose(JsonElement args)
+    {
+        GitHost host = Host(args, out _);
+        string id = Required(args, "walkthrough_id");
+        AgentReviewDto current = host.GetAgentReview(id) ?? throw new KeyNotFoundException("walkthrough not found");
+        if (current.Kind != GitHost.WalkthroughKind) throw new InvalidOperationException("this agent review is not a walkthrough");
+        AgentReviewDto session = host.ResolveAgentReview(id, new("close", null, String(args, "reason") ?? "agent"));
+        return WalkPayload(host, session, false);
+    }
+
+    private static IReadOnlyList<string>? Strings(JsonElement args, string name)
+    {
+        if (!args.TryGetProperty(name, out JsonElement list)) return null;
+        if (list.ValueKind != JsonValueKind.Array) throw new InvalidOperationException($"{name} must be an array of strings");
+        return [.. list.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString()! : throw new InvalidOperationException($"{name} must be an array of strings"))];
+    }
+
+    private static IReadOnlyList<WalkthroughStepRequest> WalkSteps(JsonElement args, bool required)
+    {
+        if (!args.TryGetProperty("steps", out JsonElement steps))
+            return required ? throw new InvalidOperationException("steps must be an array") : [];
+        if (steps.ValueKind != JsonValueKind.Array) throw new InvalidOperationException("steps must be an array");
+        try { return JsonSerializer.Deserialize<WalkthroughStepRequest[]>(steps.GetRawText(), StepJson) ?? []; }
+        catch (JsonException ex) { throw new InvalidOperationException($"steps: {ex.Message}"); }
+    }
+
+    private static object WalkPayload(GitHost host, AgentReviewDto session, bool timedOut)
+    {
+        if (session.Kind != GitHost.WalkthroughKind) throw new InvalidOperationException("this agent review is not a walkthrough; use agent_review_get");
+        AgentReviewDto state = host.WithWalkthroughState(session);
+        WalkthroughDto walk = GitHost.WalkthroughOf(state)!;
+        HashSet<string> open = [.. GitHost.OpenWalkthroughQuestions(state).Select(t => t.Id)];
+        return new
+        {
+            walkthrough_id = state.Id, state.Status, closed_at = state.ClosedAt, state.Title, at_sha = walk.At, at_gone = walk.AtGone,
+            board = state.Board, timed_out = timedOut, done = walk.Done, read = !state.Unread, position = walk.Position,
+            steps = walk.Steps.Select((s, i) => new
+            {
+                id = s.Id, n = i + 1, s.Title, s.Kind, s.Actor, s.File, s.Lines, s.Focus, drift = s.Drift, head_lines = s.HeadLines, added_for = s.AddedFor,
+            }),
+            questions = (state.Comments ?? []).Where(t => t.Path == "walkthrough" && t.Kind == "ask").Select(t => new
+            {
+                t.Id, step = t.Line, n = walk.Steps.ToList().FindIndex(s => s.Id == t.Line) + 1, t.Body, open = open.Contains(t.Id),
+                replies = t.Replies.Select(r => new { r.Author, r.Body, r.At }),
+            }),
+        };
+    }
 
     // v0.22.0: branch plans (docs/agents/mcp-agent-review.md "Branch plans").
     // A plan is an agent review of kind "plan"; these tools speak in steps.
