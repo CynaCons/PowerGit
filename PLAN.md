@@ -1243,7 +1243,7 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] MCP: walkthrough_open, add_steps, update_step, remove_step, answer, wait, get, close. [agent: claude]
 - [x] Reader: story beside a code stage, route strip, calls, questions, notebook, export. [agent: claude]
 - [x] Gate: engine suite, unit, lint, walkthrough + review + shell e2e, light and dark look. [agent: claude]
-- [ ] Release v0.23.0. [agent: claude]
+- [x] Release v0.23.0. [agent: claude]
 - [ ] Owner ticks: a walkthrough explains a feature without reading the code alone. [agent: claude]
 
 ## Backlog
