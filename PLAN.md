@@ -1251,7 +1251,7 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Engine + MCP: image steps (repo, local file, base64) stored by content; html steps. [agent: claude]
 - [x] Reader: pictures and sandboxed pages with no scripts or network, stage and notebook. [agent: claude]
 - [x] Gate: engine suite, unit, lint, walkthrough + shell e2e, light and dark look. [agent: claude]
-- [ ] Release v0.23.1. [agent: claude]
+- [x] Release v0.23.1. [agent: claude]
 - [ ] Owner ticks: agents show pictures and pages in a walkthrough. [agent: claude]
 
 ## Backlog
