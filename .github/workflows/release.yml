@@ -9,7 +9,34 @@ permissions:
   contents: write
 
 jobs:
+  # v0.23.0: a manual run (Actions → release → Run workflow on powergit)
+  # tags the commit itself as v<frontend/package.json version>, so a release
+  # does not need a tag pushed from the owner's machine. A tag push still
+  # works as before.
+  version:
+    runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="v$(node -p "require('./frontend/package.json').version")"
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+              echo "::error::$tag already exists; bump frontend/package.json first"
+              exit 1
+            fi
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: version
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,12 +66,14 @@ jobs:
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
           files: |
             dist/*.zip
             dist/*-setup.exe
             dist/*-setup.exe.sig
 
   linux:
+    needs: version
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -123,6 +152,7 @@ jobs:
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
           files: |
             frontend/src-tauri/target/release/bundle/appimage/*.AppImage
             frontend/src-tauri/target/release/bundle/appimage/*.AppImage.sig
@@ -132,7 +162,7 @@ jobs:
     # v0.14.0: latest.json is what the app's "Check for updates" reads
     # (releases/latest/download/latest.json). Built once both signed
     # artifacts exist, so a half-built release never advertises itself.
-    needs: [windows, linux]
+    needs: [version, windows, linux]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -149,10 +179,11 @@ jobs:
           path: sigs
       - name: Assemble latest.json
         run: |
-          node scripts/build-updater-manifest.mjs --tag "${GITHUB_REF_NAME}"             --linux-sig sigs/*.AppImage.sig --windows-sig sigs/*-setup.exe.sig --out latest.json
-          node scripts/check-version.mjs --tag "${GITHUB_REF_NAME}" --manifest latest.json
+          node scripts/build-updater-manifest.mjs --tag "${{ needs.version.outputs.tag }}"             --linux-sig sigs/*.AppImage.sig --windows-sig sigs/*-setup.exe.sig --out latest.json
+          node scripts/check-version.mjs --tag "${{ needs.version.outputs.tag }}" --manifest latest.json
           cat latest.json
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
           files: latest.json
