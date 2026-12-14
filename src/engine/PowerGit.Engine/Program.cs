@@ -861,6 +861,22 @@ repo.MapPost("/walkthroughs/{sid}/position", (string sid, WalkthroughPositionReq
 repo.MapGet("/walkthroughs/{sid}/files", (string sid, GitHost git) =>
     AgentReviewCall(() => git.WalkthroughFiles(sid)));
 
+// v0.23.1: a step's picture. Only names a step of this walkthrough carries are
+// served, as the type sniffed when it was stored; an SVG is shown through <img>
+// (no scripts), and nosniff keeps a browser from reading it any other way.
+repo.MapGet("/walkthroughs/{sid}/assets/{name}", (string sid, string name, GitHost git, HttpContext ctx) =>
+{
+    try
+    {
+        if (git.WalkthroughAsset(sid, name) is not { } asset) return Results.Json(new ErrorResponse("no such picture"), statusCode: 404);
+        ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        ctx.Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        return Results.File(asset.Path, asset.Type);
+    }
+    catch (KeyNotFoundException ex) { return Results.Json(new ErrorResponse(ex.Message), statusCode: 404); }
+});
+
 repo.MapGet("/board/status", (GitHost git) => Results.Ok(git.BoardStatus()));
 
 repo.MapPost("/ignore", (IgnoreRequest body, GitHost git) =>

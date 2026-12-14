@@ -33,7 +33,13 @@ export function activeIndex(tops: number[], scrollTop: number, height: number): 
 
 /** What the code stage shows for a step: a file, a call, or the route. Changing it crossfades the stage. */
 export const stageKey = (s: WalkthroughStep) =>
-  s.kind === "code" && s.file ? `file:${s.file}` : s.kind === "call" || s.kind === "output" ? `call:${s.id}` : "route"
+  s.kind === "code" && s.file
+    ? `file:${s.file}`
+    : s.kind === "call" || s.kind === "output"
+      ? `call:${s.id}`
+      : s.kind === "image" || s.kind === "html"
+        ? `media:${s.id}`
+        : "route"
 
 /** The lit lines of a code step. */
 export function litLines(s: WalkthroughStep): Set<number> {
@@ -96,6 +102,8 @@ export function shortName(s: WalkthroughStep): string {
   if (s.kind === "call") return s.edge?.label ?? "Example call"
   if (s.kind === "output") return "Output"
   if (s.kind === "recap") return "Recap"
+  if (s.kind === "image") return "Image"
+  if (s.kind === "html") return "View"
   return s.title.length > 24 ? `${s.title.slice(0, 23)}…` : s.title
 }
 
@@ -187,6 +195,8 @@ export function toMarkdown(session: AgentReview, walk: Walkthrough, files: Map<s
     }
     for (const [k, c] of (s.callouts ?? []).entries()) out.push(`${k + 1}. Line ${c.line}: ${c.body}`)
     if ((s.callouts ?? []).length > 0) out.push("")
+    if (s.image) out.push(`*Image: ${s.image.alt}*${s.image.caption ? ` (${s.image.caption})` : ""}`, "")
+    if (s.html) out.push(s.html.caption ? `*${s.html.caption}*` : "*HTML view*", "", fence(s.html.html, "html"), "")
     if (s.call) {
       if (s.call.source)
         out.push(`Reported by ${session.agent ?? "the agent"} from \`${s.call.source}\`, not checked by PowerGit.`, "")

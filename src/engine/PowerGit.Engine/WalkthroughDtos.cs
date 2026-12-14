@@ -22,11 +22,26 @@ public sealed record WalkthroughResponseDto(string? Label, string? Body);
 /// </summary>
 public sealed record WalkthroughCallDto(string? Request, IReadOnlyList<WalkthroughResponseDto>? Responses, string? Source, string? Lang);
 
+/// <summary>
+///  v0.23.1: an image step's picture, as the agent sends it: exactly one of
+///  File (a repository file at the pinned commit), Path (an absolute path on
+///  this machine, e.g. a screenshot the agent took) or Data (base64, or a
+///  data: URI). PNG, JPEG, GIF, WebP or SVG, at most 5 MB.
+/// </summary>
+public sealed record WalkthroughImageRequest(string? File, string? Path, string? Data, string? Alt, string? Caption);
+
+/// <summary>v0.23.1: a stored picture: Asset is its content-addressed file name under .powergit/agent-reviews/assets.</summary>
+public sealed record WalkthroughImageDto(string Asset, string Type, string Alt, string? Caption, string? File, long Bytes);
+
+/// <summary>v0.23.1: an HTML step's page, shown in a sandbox without scripts. Height is its height in the notebook, in px.</summary>
+public sealed record WalkthroughHtmlDto(string? Html, int? Height, string? Caption);
+
 /// <summary>A step as the agent sends it. Lines is [start, end], 1-based and inclusive.</summary>
 public sealed record WalkthroughStepRequest(
     string? Title, string? Body, string? Kind, string? Actor, WalkthroughEdgeDto? Edge,
     string? File, int[]? Lines, int[][]? Focus, string? Anchor,
-    IReadOnlyList<WalkthroughCalloutDto>? Callouts, WalkthroughCallDto? Call);
+    IReadOnlyList<WalkthroughCalloutDto>? Callouts, WalkthroughCallDto? Call,
+    WalkthroughImageRequest? Image = null, WalkthroughHtmlDto? Html = null);
 
 /// <summary>
 ///  A stored step. Id is stable (s1, s2 …, never reused); display numbers are
@@ -39,7 +54,8 @@ public sealed record WalkthroughStepDto(
     string? File, int[]? Lines, int[][]? Focus, string? Anchor,
     IReadOnlyList<WalkthroughCalloutDto>? Callouts, WalkthroughCallDto? Call,
     string? Blob = null, string? FocusText = null, string? AddedFor = null,
-    string? Drift = null, int[]? HeadLines = null);
+    string? Drift = null, int[]? HeadLines = null,
+    WalkthroughImageDto? Image = null, WalkthroughHtmlDto? Html = null);
 
 /// <summary>
 ///  The walkthrough of a session's round 1. At is the full commit sha the code

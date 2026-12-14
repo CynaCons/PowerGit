@@ -24,12 +24,17 @@ public sealed partial class GitHost
     private const int WalkthroughWindowBytes = 256 * 1024;
     private const int WalkthroughWindowMargin = 200;
     private static readonly Regex WalkthroughStepRef = new(@"\[\[(s[0-9]+)\]\]", RegexOptions.Compiled);
-    private static readonly string[] WalkthroughStepKinds = ["code", "call", "output", "note", "recap"];
+    private static readonly string[] WalkthroughStepKinds = ["code", "call", "output", "note", "recap", "image", "html"];
 
     /// <summary>Files read at one commit, once each, for one call.</summary>
     private sealed class WalkFiles(GitHost git, string root, string at)
     {
         private readonly Dictionary<string, (string[] Lines, string Blob)> _cache = new(StringComparer.Ordinal);
+
+        /// <summary>v0.23.1: pictures checked in this call, written once every step passed.</summary>
+        public Dictionary<string, byte[]> Assets { get; } = new(StringComparer.Ordinal);
+
+        public byte[] Bytes(string path, string who) => git.ReadBlobBytes(root, at, path, who);
 
         public (string[] Lines, string Blob) Get(string path, string who)
         {
@@ -112,11 +117,18 @@ public sealed partial class GitHost
         }
         else if (r.Call is not null) throw Bad(who, "only a call or output step has call");
 
+        WalkthroughImageDto? image = null;
+        WalkthroughHtmlDto? html = null;
+        if (kind == "image") image = ResolveWalkImage(r.Image ?? throw Bad(who, "an image step needs image: {file | path | data, alt, caption?}"), files, who);
+        else if (r.Image is not null) throw Bad(who, "only an image step has image");
+        if (kind == "html") html = ResolveWalkHtml(r.Html ?? throw Bad(who, "an html step needs html: {html, height?, caption?}"), who);
+        else if (r.Html is not null) throw Bad(who, "only an html step has html");
+
         if (kind != "code")
         {
             if (Clean(r.File) is not null || r.Lines is not null || r.Focus is not null || r.Callouts is not null || r.Anchor is not null)
                 throw Bad(who, "only a code step has file, lines, focus, anchor or callouts");
-            return new(id, title, body, kind, actor, edge, null, null, null, null, null, call, AddedFor: addedFor);
+            return new(id, title, body, kind, actor, edge, null, null, null, null, null, call, AddedFor: addedFor, Image: image, Html: html);
         }
 
         string path = (Clean(r.File) ?? throw Bad(who, "a code step needs file")).Replace('\\', '/').TrimStart('/');
@@ -197,6 +209,7 @@ public sealed partial class GitHost
         WalkFiles files = new(this, root, sha);
         List<WalkthroughStepDto> steps = [.. requested.Select((r, i) => ResolveWalkStep(r, $"s{i + 1}", files, actors, null))];
         CheckStepRefs(steps);
+        WriteWalkAssets(root, files);
         WalkthroughDto walk = new(sha, question, answer, actors, steps, req.Done ?? true, steps.Count + 1);
         string id = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20));
         string now = Timestamp();
@@ -253,6 +266,7 @@ public sealed partial class GitHost
             if (at == 0) throw new InvalidOperationException($"after: no step {after}");
             steps.InsertRange(at, added);
             CheckStepRefs(steps);
+            WriteWalkAssets(RequireRoot(), files);
             return SaveWalkthrough(session, walk with { Steps = steps, NextStep = next, Done = req.Done ?? walk.Done }, added.Count > 0);
         }
     }
@@ -267,10 +281,12 @@ public sealed partial class GitHost
             int at = walk.Steps.ToList().FindIndex(s => s.Id == step);
             if (at < 0) throw new KeyNotFoundException($"no step {step}");
             WalkthroughStepRequest patch = req.Step ?? throw new InvalidOperationException("step is required");
-            WalkthroughStepDto replaced = ResolveWalkStep(patch, step, new(this, RequireRoot(), walk.At), walk.Actors, walk.Steps[at].AddedFor);
+            WalkFiles files = new(this, RequireRoot(), walk.At);
+            WalkthroughStepDto replaced = ResolveWalkStep(patch, step, files, walk.Actors, walk.Steps[at].AddedFor);
             List<WalkthroughStepDto> steps = [.. walk.Steps];
             steps[at] = replaced;
             CheckStepRefs(steps);
+            WriteWalkAssets(RequireRoot(), files);
             return SaveWalkthrough(session, walk with { Steps = steps }, false);
         }
     }

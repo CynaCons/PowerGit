@@ -15,6 +15,7 @@ import { latestRound } from "../roundModel"
 import { CodeStage } from "./CodeStage"
 import { RouteStrip } from "./RouteStrip"
 import { StoryStep } from "./StoryStep"
+import { useWalkthroughAssets } from "./useWalkthroughAssets"
 import { useWalkthroughFiles } from "./useWalkthroughFiles"
 import {
   activeIndex,
@@ -56,6 +57,7 @@ export function WalkthroughScreen({
   const steps = walk.steps
   const open = session.status === "pending"
   const { files, tokens } = useWalkthroughFiles(engine, session.id, walk)
+  const assets = useWalkthroughAssets(engine, session.id, walk)
   const questions = useMemo(() => questionsByStep(session.comments), [session.comments])
   const [reading, setReading] = useState(() => startIndex(walk))
   const [staged, setStaged] = useState(reading)
@@ -348,6 +350,7 @@ export function WalkthroughScreen({
                   notebook={notebook}
                   files={files}
                   tokens={tokens}
+                  assets={assets}
                 />
               ))}
               <Box
@@ -370,6 +373,7 @@ export function WalkthroughScreen({
               onHot={setHot}
               agent={session.agent}
               onGo={go}
+              assets={assets}
             />
           )}
         </Box>

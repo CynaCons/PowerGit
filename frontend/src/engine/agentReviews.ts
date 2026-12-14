@@ -141,3 +141,10 @@ export const askWalkthrough = (engine: EngineClient, id: string, step: string, b
 /** Where the owner is; reaching the last step marks it read. */
 export const setWalkthroughPosition = (engine: EngineClient, id: string, step: string) =>
   engine.request(`${walk(engine, id)}/position`, post({ step })).then(json<AgentReview>)
+
+/** v0.23.1: a step's picture, as a Blob (the engine wants the bearer token, so no plain <img src>). */
+export const walkthroughAsset = (engine: EngineClient, id: string, name: string, signal?: AbortSignal) =>
+  engine.request(`${walk(engine, id)}/assets/${encodeURIComponent(name)}`, {}, { signal }).then(async (res) => {
+    if (!res.ok) throw new Error(`picture ${name}: http ${res.status}`)
+    return res.blob()
+  })

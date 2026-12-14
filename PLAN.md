@@ -1236,7 +1236,7 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 
 ## v0.23 — Guided code walkthroughs
 
-### v0.23.0 — Guided code walkthroughs (current) (ACTIVE)
+### v0.23.0 — Guided code walkthroughs
 **Goal:** Owner (2026-12-13): an agent shows how a feature works as code snippets in sequence with explanations; 2026-12-14: "You can build it and release it."
 - [x] Design, prototype and independent review (docs/design/walkthroughs.md). [agent: claude]
 - [x] Engine: walkthroughs pinned to a commit, steps, questions, drift; tests. [agent: claude]
@@ -1245,6 +1245,14 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Gate: engine suite, unit, lint, walkthrough + review + shell e2e, light and dark look. [agent: claude]
 - [x] Release v0.23.0. [agent: claude]
 - [ ] Owner ticks: a walkthrough explains a feature without reading the code alone. [agent: claude]
+
+### v0.23.1 — Walkthroughs: images and HTML (current) (ACTIVE)
+**Goal:** Owner (2026-12-14): "can we also enable agents to embed HTML or images in the walkthrough?"
+- [x] Engine + MCP: image steps (repo, local file, base64) stored by content; html steps. [agent: claude]
+- [x] Reader: pictures and sandboxed pages with no scripts or network, stage and notebook. [agent: claude]
+- [x] Gate: engine suite, unit, lint, walkthrough + shell e2e, light and dark look. [agent: claude]
+- [ ] Release v0.23.1. [agent: claude]
+- [ ] Owner ticks: agents show pictures and pages in a walkthrough. [agent: claude]
 
 ## Backlog
 - Drop leftover 2021 origin branches
