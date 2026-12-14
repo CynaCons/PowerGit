@@ -9,6 +9,7 @@ import { Markdown } from "../../Markdown"
 import { CodeLines } from "./CodeLines"
 import { bubbleSx } from "./codeStyle"
 import { PathLabel, DriftChip } from "./CodeStage"
+import { HtmlView, ImageView } from "./MediaViews"
 import { CallView, RouteView } from "./StageViews"
 import { isOpenQuestion, linkSteps, shownLines } from "./walkthroughModel"
 
@@ -23,6 +24,8 @@ function kindLabel(step: WalkthroughStep) {
   if (step.kind === "call") return "example call"
   if (step.kind === "output") return "output"
   if (step.kind === "recap") return "recap"
+  if (step.kind === "image") return step.actor ? `${step.actor} · image` : "image"
+  if (step.kind === "html") return step.actor ? `${step.actor} · view` : "view"
   return step.actor ?? "note"
 }
 
@@ -44,9 +47,27 @@ export const StoryStep = forwardRef<
     notebook: boolean
     files: Map<string, WalkthroughFile>
     tokens: Map<string, Token[][]>
+    assets: Map<string, string>
   }
 >(function StoryStep(
-  { step, n, walk, active, questions, agent, hot, onHot, onGo, onAsk, asking, onAskOpen, notebook, files, tokens },
+  {
+    step,
+    n,
+    walk,
+    active,
+    questions,
+    agent,
+    hot,
+    onHot,
+    onGo,
+    onAsk,
+    asking,
+    onAskOpen,
+    notebook,
+    files,
+    tokens,
+    assets,
+  },
   ref,
 ) {
   const [draft, setDraft] = useState("")
@@ -147,6 +168,16 @@ export const StoryStep = forwardRef<
       {notebook && (step.kind === "call" || step.kind === "output") && (
         <Box sx={{ mt: 1 }}>
           <CallView step={step} agent={agent} />
+        </Box>
+      )}
+      {notebook && step.kind === "image" && (
+        <Box sx={{ mt: 1 }}>
+          <ImageView step={step} src={step.image ? (assets.get(step.image.asset) ?? null) : null} />
+        </Box>
+      )}
+      {notebook && step.kind === "html" && (
+        <Box sx={{ mt: 1 }}>
+          <HtmlView step={step} />
         </Box>
       )}
       {notebook && step.kind === "recap" && (walk.actors ?? []).length > 1 && (

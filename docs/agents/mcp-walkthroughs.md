@@ -64,7 +64,7 @@ The HTTP routes behind them live under `/repos/{id}/walkthroughs` (see
 - `body` is Markdown; `[[s3]]` links to another step (checked, shown as
   "step 3").
 - `kind`: `code` (default when `file` is given), `call`, `output`, `note`,
-  `recap`.
+  `recap`, `image`, `html`.
 - `code`: `file` (repo-relative) and `lines` `[start, end]` (1-based, at most
   400) that the stage shows; `focus` the lit ranges inside them (default:
   all of `lines`; aim for 3 to 15 lines); `anchor` a text found exactly once
@@ -74,6 +74,20 @@ The HTTP routes behind them live under `/repos/{id}/walkthroughs` (see
   PowerGit cannot check it, so the reader labels it *Reported by &lt;agent&gt;*,
   names `source` (the command or test it came from), and hides tokens and
   session ids when the owner copies the walkthrough.
+- `image` (since v0.23.1): `image { file | path | data, alt, caption? }` —
+  a picture, when one says it faster than code: a screenshot of what the
+  code draws, a diagram, a chart. Exactly one source: `file`, a repository
+  path read at `at_sha`; `path`, an absolute path on this machine (a
+  screenshot you just took); or `data`, base64 or a `data:` URI. PNG, JPEG,
+  GIF, WebP or SVG (checked by its bytes), at most 5 MB. `alt` is required.
+  PowerGit stores the picture once, by content, under
+  `.powergit/agent-reviews/assets/`, so your temporary file may go.
+- `html` (since v0.23.1): `html { html, height?, caption? }` — a small static
+  page you write: a comparison table, an SVG or CSS diagram, a rendered mock.
+  It fills the code stage, or takes `height` px (80 to 2000, default 420) in
+  narrow windows. It is shown in a sandboxed frame with **no scripts, no
+  forms, no navigation and no network**: inline any picture as a `data:`
+  URI. At most 200,000 characters.
 - `actor`: where the step runs, one of `actors`. `edge`: the step is a call
   between actors, drawn as an arrow in the recap's sequence diagram.
 
@@ -89,7 +103,9 @@ step link.
 2. Follow the code in the order it runs, one idea per step, 6 to 12 steps.
 3. Cross a boundary (process, network, thread) only with a step that says
    so, with an `edge`.
-4. Show one example call or test run when behaviour depends on data.
+4. Show one example call or test run when behaviour depends on data, and a
+   picture (`image`) or a small page (`html`) when what the code produces is
+   easier to see than to read.
 5. End with a `recap` step: the route, the decisions that carry the flow,
    and where to change what.
 

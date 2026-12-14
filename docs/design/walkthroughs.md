@@ -57,6 +57,23 @@ note get saved?") with steps that follow the code in the order it runs.
 - Keys: J / K or Space / Shift+Space, Q to ask, Esc back. Reduced motion
   turns the smooth scroll and fades off.
 
+## Images and HTML (v0.23.1)
+
+Owner, 2026-12-14: "For the walkthrough, can we also enable agents to embed
+HTML or images in the walkthrough?" Two step kinds:
+
+- `image`: a picture from the repository at the pinned commit, a file on
+  the agent's machine, or base64. Its type is sniffed from its bytes (PNG,
+  JPEG, GIF, WebP, SVG; 5 MB). It is stored once by content under
+  `.powergit/agent-reviews/assets/` and served only for a step that carries
+  it (`GET /walkthroughs/{id}/assets/{name}`, nosniff, a sandbox CSP); the
+  reader fetches it with the engine token and shows an object URL. An SVG
+  goes through `<img>`, where its scripts never run.
+- `html`: a static page, kept in the step. The reader shows it in an
+  `<iframe sandbox="">` (no scripts, forms, navigation or same origin) whose
+  document carries its own CSP with no network; the app's CSP blocks inline
+  scripts as well. It fills the stage; in the notebook it takes its height.
+
 ## Limits
 
 Lines ≤ 400 per step, focus ranges ≤ 8, callouts ≤ 12, title ≤ 200 chars,

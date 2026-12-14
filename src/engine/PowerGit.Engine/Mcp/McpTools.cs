@@ -108,6 +108,7 @@ public sealed class McpTools(RepoRegistry registry)
             steps = walk.Steps.Select((s, i) => new
             {
                 id = s.Id, n = i + 1, s.Title, s.Kind, s.Actor, s.File, s.Lines, s.Focus, drift = s.Drift, head_lines = s.HeadLines, added_for = s.AddedFor,
+                image = s.Image is { } img ? new { img.Asset, img.Type, img.Alt, img.Bytes } : null,
             }),
             questions = (state.Comments ?? []).Where(t => t.Path == "walkthrough" && t.Kind == "ask").Select(t => new
             {

@@ -6,6 +6,7 @@ import type { Token } from "../../../highlight"
 import { paneSx } from "../../../theme/panels"
 import { Chip } from "../reviewChips"
 import { CodeLines } from "./CodeLines"
+import { HtmlView, ImageView } from "./MediaViews"
 import { CallView, RouteView } from "./StageViews"
 import { focusSpan, shortName, shownLines, stageKey } from "./walkthroughModel"
 
@@ -70,6 +71,7 @@ export function CodeStage({
   onHot,
   agent,
   onGo,
+  assets,
 }: {
   walk: Walkthrough
   index: number
@@ -79,6 +81,7 @@ export function CodeStage({
   onHot: (line: number | null) => void
   agent: string | null
   onGo: (id: string) => void
+  assets: Map<string, string>
 }) {
   const step = walk.steps[index]
   const code = useRef<HTMLDivElement | null>(null)
@@ -146,7 +149,9 @@ export function CodeStage({
               ? (step.edge?.label ?? "Example call")
               : step.kind === "output"
                 ? "Output"
-                : "The route"}
+                : step.kind === "image" || step.kind === "html"
+                  ? step.title
+                  : "The route"}
           </Typography>
         )}
       </Box>
@@ -177,6 +182,14 @@ export function CodeStage({
         ) : step.kind === "call" || step.kind === "output" ? (
           <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
             <CallView key={step.id} step={step} agent={agent} />
+          </Box>
+        ) : step.kind === "image" || step.kind === "html" ? (
+          <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
+            {step.kind === "image" ? (
+              <ImageView step={step} src={step.image ? (assets.get(step.image.asset) ?? null) : null} fill />
+            ) : (
+              <HtmlView step={step} fill />
+            )}
           </Box>
         ) : (
           <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>

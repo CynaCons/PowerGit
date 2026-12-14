@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { mkdirSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { ENGINE_URL, engineHeaders } from "../engine"
 import { commit, currentRepoPath, makeRepo, openRepoOnEngine, removeRepo, write } from "../repoFixture"
@@ -182,6 +182,72 @@ test.describe("walkthroughs", () => {
       await expect(screen).toHaveAttribute("data-notebook", "true")
       await expect(page.getByTestId("walkthrough-stage")).toHaveCount(0)
       await expect(step2.getByTestId("walkthrough-code").locator('[data-line="6"]')).toHaveAttribute("data-lit", "true")
+    } finally {
+      await removeRepo(dir)
+    }
+  })
+
+  // v0.23.1, owner: "can we also enable agents to embed HTML or images in the
+  // walkthrough?" A picture from the repository and a page the agent wrote
+  // show on the stage; the page runs without scripts.
+  test("an image step shows its picture and an html step its page, without scripts", async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const dir = makeRepo("pg-walkthrough-media-")
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+    writeFileSync(join(dir, "shot.png"), Buffer.from(png, "base64"))
+    commit(dir, "a screenshot")
+    try {
+      const { id: repoId } = await api<{ id: string }>("/repos/open", {
+        method: "POST",
+        body: JSON.stringify({ path: dir }),
+      })
+      await page.goto(`/?repo=${repoId}`)
+      await expect(page.getByTestId("status-branch")).toHaveText("main", { timeout: 30_000 })
+      await api(`/repos/${repoId}/walkthroughs`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: "What the page looks like",
+          answer: "Two pictures say it.",
+          agent: "notes-guide",
+          steps: [
+            {
+              title: "The saved state",
+              body: "A screenshot from the repository.",
+              kind: "image",
+              image: { file: "shot.png", alt: "The saved note", caption: "After saving" },
+            },
+            {
+              title: "The three states",
+              body: "Side by side.",
+              kind: "html",
+              html: {
+                html: '<table><tr><td id="cell">saved</td></tr></table><script>document.body.dataset.ran = "yes"</script>',
+                height: 240,
+                caption: "States",
+              },
+            },
+          ],
+        }),
+      })
+      await page.getByTestId("agent-reviews-button").click()
+      await page.getByTestId("agent-review-row").filter({ hasText: "What the page looks like" }).click()
+      const screen = page.getByTestId("walkthrough-screen")
+      const stage = page.getByTestId("walkthrough-stage")
+      await expect(stage).toHaveAttribute("data-stage", "media:s1")
+      const img = stage.getByTestId("walkthrough-image").locator("img")
+      await expect(img).toHaveAttribute("alt", "The saved note")
+      await expect(img).toHaveAttribute("src", /^blob:/)
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1)
+      await expect(stage).toContainText("After saving")
+
+      await page.keyboard.press("j")
+      await expect(screen).toHaveAttribute("data-staged", "s2")
+      const frame = stage.getByTestId("walkthrough-html").locator("iframe")
+      await expect(frame).toHaveAttribute("sandbox", "")
+      await expect(page.frameLocator('[data-testid="walkthrough-html"] iframe').locator("#cell")).toHaveText("saved")
+      // The sandbox has no allow-scripts and no same-origin: the page's script never ran.
+      expect(await frame.evaluate((el: HTMLIFrameElement) => el.contentDocument)).toBeNull()
     } finally {
       await removeRepo(dir)
     }
