@@ -93,6 +93,12 @@ git tag vX.Y.Z
 git push origin powergit --tags
 ```
 
+Without a machine that can push tags (a cloud session), run the workflow by
+hand on `powergit` instead (`gh api -X POST
+repos/CynaCons/PowerGit/actions/workflows/release.yml/dispatches -f
+ref=powergit`): its `version` job tags the commit as `v<package.json
+version>` and the rest runs as on a tag push (since v0.23.0).
+
 The `release.yml` workflow builds on the tag: a Windows job (zip + installer)
 and a Linux job (AppImage + deb, engine sidecar via
 `scripts/build-engine-sidecar.sh`), all attached to the GitHub Release.
