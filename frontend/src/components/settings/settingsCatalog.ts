@@ -68,6 +68,12 @@ export const SETTINGS_CATALOG: SectionMeta[] = [
         description: "Initials before each author in the graph.",
         keywords: ["author", "initials", "avatar", "graph", "ring", "highlight", "mark"],
       },
+      {
+        id: "appearance.gridDates",
+        title: "Dates in the history",
+        description: "How long ago (2 h ago, yesterday), or the exact minute.",
+        keywords: ["date", "time", "relative", "ago", "exact", "graph", "history"],
+      },
     ],
   },
   {

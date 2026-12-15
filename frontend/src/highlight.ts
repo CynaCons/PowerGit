@@ -31,8 +31,8 @@ const THEME = "pg-light-plus"
 const DARK_THEME = "pg-dark-plus"
 
 export const COMMENT_INK = {
-  light: { text: "#6b7280", mark: "#a3a9b3", tag: "#8250df" },
-  dark: { text: "#8b949e", mark: "#6e7681", tag: "#d2a8ff" },
+  light: { text: "#6b7280", mark: "#a3a9b3", tag: "#8250df", heading: "#1553c9", plain: "#1f2328" },
+  dark: { text: "#8b949e", mark: "#6e7681", tag: "#d2a8ff", heading: "#79a6ff", plain: "#d6dbe1" },
 } as const
 
 type ThemeJson = { name?: string; tokenColors?: { scope?: string | string[]; settings: Record<string, string> }[] }
@@ -45,6 +45,18 @@ export function withCommentInk<T extends ThemeJson>(base: T, name: string, mode:
     name,
     tokenColors: [
       ...(base.tokenColors ?? []),
+      // v0.24.0: Markdown in Light+ / Dark+ drew headings dark red and the x of
+      // a ticked "- [x]" as a red string (it parses as a link title), so a
+      // plan or a README in a diff read as a page of errors. Headings take the
+      // app's blue in bold; a checkbox reads as plain text.
+      {
+        scope: ["markup.heading", "markup.heading entity.name.section", "punctuation.definition.heading.markdown"],
+        settings: { foreground: ink.heading, fontStyle: "bold" },
+      },
+      {
+        scope: ["meta.link.reference.markdown string.other.link.title.markdown"],
+        settings: { foreground: ink.plain, fontStyle: "" },
+      },
       {
         scope: ["comment", "string.quoted.docstring", "string.comment.buffered.block.pug"],
         settings: { foreground: ink.text, fontStyle: "italic" },
@@ -139,7 +151,7 @@ async function ensureLanguageLoaded(highlighter: HighlighterCore, lang: string):
  * enhancement layered on top of the always-working plain view, never a
  * requirement for the pane to render.
  */
-export async function highlightToHtml(code: string, lang: string | null): Promise<string | null> {
+export async function highlightToHtmlHere(code: string, lang: string | null): Promise<string | null> {
   if (!lang) return null
   if (code.length > MAX_HIGHLIGHT_CHARS) return null
   let lines = 1
@@ -302,7 +314,7 @@ export async function tokenizeLinesHere(
 // WORKER_TIMEOUT_MS, the request is tokenized here instead and the worker
 // is dropped, so a broken worker costs speed, never colours.
 const WORKER_TIMEOUT_MS = 15_000
-type Pending = { resolve: (t: Token[][] | null) => void; fallback: () => void; timer: number }
+type Pending = { resolve: (answer: unknown) => void; fallback: () => void; timer: number }
 let worker: Worker | null | undefined
 let nextId = 1
 const pending = new Map<number, Pending>()
@@ -325,12 +337,12 @@ function tokenizer(): Worker | null {
   }
   try {
     worker = new Worker(new URL("./highlight.worker.ts", import.meta.url), { type: "module" })
-    worker.onmessage = (e: MessageEvent<{ id: number; tokens: Token[][] | null }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; answer: unknown }>) => {
       const p = pending.get(e.data.id)
       if (!p) return
       pending.delete(e.data.id)
       window.clearTimeout(p.timer)
-      p.resolve(e.data.tokens)
+      p.resolve(e.data.answer)
     }
     worker.onerror = () => dropWorker()
   } catch {
@@ -355,25 +367,40 @@ export async function tokenizeLines(
   const key = tokenCacheKey(code, lang, mode)
   const cached = cachedTokens(key)
   if (cached) return cached
+  const tokens = await inWorker<Token[][] | null>({ kind: "tokens", code, lang, mode }, () =>
+    tokenizeLinesHere(code, lang, mode),
+  )
+  if (tokens) putTokens(key, tokens, code.length)
+  return tokens
+}
+
+/**
+ * Shiki's HTML for the File tree's file view (see highlightToHtmlHere), made
+ * in the tokenizer worker when there is one (v0.24.0): a 2,000-line file
+ * held the main thread for its whole tokenize when it opened.
+ */
+export async function highlightToHtml(code: string, lang: string | null): Promise<string | null> {
+  if (!lang || !canHighlight(code)) return null
+  return inWorker<string | null>({ kind: "html", code, lang }, () => highlightToHtmlHere(code, lang))
+}
+
+type WorkerJob =
+  { kind: "tokens"; code: string; lang: string; mode: "light" | "dark" } | { kind: "html"; code: string; lang: string }
+
+/** Runs `job` in the tokenizer worker; `here` when there is none or it fails. */
+function inWorker<T>(job: WorkerJob, here: () => Promise<T>): Promise<T> {
   const w = tokenizer()
-  if (!w) return tokenizeLinesHere(code, lang, mode)
-  return new Promise((resolve) => {
+  if (!w) return here()
+  return new Promise<T>((resolve) => {
     const id = nextId++
-    const fallback = () => void tokenizeLinesHere(code, lang, mode).then(resolve)
+    const fallback = () => void here().then(resolve)
     const timer = window.setTimeout(() => {
-      // An unanswered request means a stuck worker: drop it, colour here.
+      // An unanswered request means a stuck worker: drop it, work here.
       if (pending.has(id)) dropWorker()
     }, WORKER_TIMEOUT_MS)
-    pending.set(id, {
-      resolve: (tokens) => {
-        if (tokens) putTokens(key, tokens, code.length)
-        resolve(tokens)
-      },
-      fallback,
-      timer,
-    })
+    pending.set(id, { resolve: (answer) => resolve(answer as T), fallback, timer })
     try {
-      w.postMessage({ id, code, lang, mode })
+      w.postMessage({ id, ...job })
     } catch {
       pending.delete(id)
       window.clearTimeout(timer)

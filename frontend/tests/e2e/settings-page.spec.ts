@@ -77,6 +77,7 @@ test("a click on another rail item leaves Settings and shows that view", async (
 
 test("typing fetch leaves the background-fetch setting", async ({ page }) => {
   await page.keyboard.press("Control+Comma")
+  await expect(page.getByTestId("settings-page")).toBeVisible()
   const rows = page.locator('[data-testid^="settings-row-"]')
   expect(await rows.count()).toBeGreaterThan(10)
 

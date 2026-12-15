@@ -94,7 +94,7 @@ describe("grammars whose precompiled end patterns broke", () => {
     expect(py[2].find((t) => t.content.includes("import"))?.italic).toBeUndefined()
     const md = (await tokenizeLines("```js\nconst a = 1\n```\n# Title", "markdown", "light"))!
     expect(md[3].map((t) => t.content).join("")).toBe("# Title")
-    expect(md[3][0].color?.toLowerCase()).toBe("#800000")
+    expect(md[3][0].color?.toLowerCase()).toBe(COMMENT_INK.light.heading) // a heading again: the fence ended (v0.24.0 heading ink)
     const rs = (await tokenizeLines('let s = r#"x"#;\nlet y = 1;', "rust", "light"))!
     expect(rs[1].find((t) => t.content === "let")?.color?.toLowerCase()).toBe("#0000ff")
   })

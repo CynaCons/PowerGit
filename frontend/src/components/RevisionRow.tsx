@@ -1,3 +1,5 @@
+import { timeAgo } from "../format"
+import type { GridDates } from "../theme/gridDates"
 import { memo, useLayoutEffect, useRef } from "react"
 import type { AuthorIdentity } from "../graph/authorIdentity"
 import type { GraphRow } from "../graph/types"
@@ -13,6 +15,10 @@ type Props = {
   hovered: boolean
   /** By the selected row's author (v0.18.1): the disc's ring and the bold name. */
   sameAuthor: boolean
+  /** v0.24.0: the row above has the same author; the name steps back. */
+  repeatAuthor?: boolean
+  /** v0.24.0: "2 h ago" with the exact minute on hover, or the exact minute. */
+  dates?: GridDates
   identity: AuthorIdentity | null
   /** The row grew to show every ref (v0.18.3, variant B). */
   expanded: boolean
@@ -46,6 +52,8 @@ export const RevisionRow = memo(function RevisionRow({
   selected,
   hovered,
   sameAuthor,
+  repeatAuthor,
+  dates = "relative",
   identity,
   expanded,
   budget,
@@ -102,7 +110,7 @@ export const RevisionRow = memo(function RevisionRow({
         />
         <span className="msg-text">{row.rev.message}</span>
       </div>
-      <div className="author">
+      <div className={repeatAuthor ? "author author-repeat" : "author"}>
         {identity && (
           <span className="author-disc" data-palette={identity.palette}>
             {identity.initials}
@@ -110,7 +118,9 @@ export const RevisionRow = memo(function RevisionRow({
         )}
         {row.rev.author}
       </div>
-      <div className="date">{row.rev.date}</div>
+      <div className="date" title={dates === "relative" && row.rev.date ? row.rev.date : undefined}>
+        {dates === "relative" && row.rev.date ? timeAgo(row.rev.date.replace(" ", "T")) : row.rev.date}
+      </div>
       <div className="sha" data-testid="sha-cell" title={row.artificial ? undefined : row.rev.id}>
         {row.artificial ? "" : row.rev.id.slice(0, 7)}
       </div>

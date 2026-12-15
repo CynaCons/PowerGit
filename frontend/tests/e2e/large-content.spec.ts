@@ -135,7 +135,7 @@ test("the diff view is virtualized and keeps its gutter", async ({ page }) => {
   await expect(page.getByTestId("diff-view")).toBeVisible({ timeout: 15_000 })
   const rows = await page.getByTestId("diff-lines").locator("[data-index]").count()
   expect(rows).toBeLessThan(400)
-  await expect(page.getByTestId("diff-gutter").first()).toBeVisible()
+  await expect(page.getByTestId("diff-gutter").filter({ visible: true }).first()).toBeVisible()
   await expect(page.getByTestId("content-notice")).toHaveCount(0)
   // Engine-side truncation surfaces the notice on diffs too (another
   // commit: the first one's diff is cached and would not be re-requested).
