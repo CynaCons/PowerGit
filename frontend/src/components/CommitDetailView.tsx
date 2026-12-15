@@ -1,8 +1,12 @@
 import Box from "@mui/material/Box"
 import Typography from "@mui/material/Typography"
-import { useMemo } from "react"
+import ContentCopyIcon from "@mui/icons-material/ContentCopy"
+import { useMemo, useState } from "react"
 import type { CommitDetail } from "../engine"
-import { MONO_FONT } from "../theme"
+import { exactTime, splitTrailers, timeAgo } from "../format"
+import { authorIdentity } from "../graph/authorIdentity"
+import { useAuthorDiscs } from "../theme/authorDiscs"
+import { copyToClipboard } from "./clipboard"
 import { EmptyState, ErrorState, LoadingState } from "./AsyncState"
 import type { Loadable } from "./loadable"
 import { RefChips, type RefMenuKind } from "./RefChips"
@@ -58,16 +62,60 @@ export function CommitDetailView({
   onRefContextMenu,
 }: Props) {
   const tagSet = useMemo(() => new Set(tagNames ?? []), [tagNames])
+  const { text, trailers } = useMemo(() => splitTrailers(detail.body ?? ""), [detail.body])
+  const who = authorIdentity(detail.author)
+  const discs = useAuthorDiscs()
+  // GitHub and the like commit merged pull requests: worth a line only when
+  // someone other than the author made the commit, or much later.
+  const committedApart =
+    detail.committer !== detail.author ||
+    Math.abs(new Date(detail.commitDate).getTime() - new Date(detail.authorDate).getTime()) > 3_600_000
   return (
-    <>
-      <Typography variant="body1" sx={{ fontWeight: 600 }}>
+    <Box className="commit-head" data-testid="commit-head">
+      <Typography component="h2" className="commit-subject">
         {detail.subject}
       </Typography>
-      {detail.body ? (
-        <Typography variant="body2" sx={{ mt: 1, whiteSpace: "pre-wrap" }}>
-          {detail.body}
-        </Typography>
-      ) : null}
+      <Box className="commit-byline">
+        {discs && (
+          <span className="author-disc commit-disc" data-palette={who.palette} aria-hidden>
+            {who.initials}
+          </span>
+        )}
+        <span className="commit-author" title={`${detail.author} <${detail.authorEmail}>`}>
+          {detail.author}
+        </span>
+        <span className="commit-when" title={`authored ${exactTime(detail.authorDate)}`} data-testid="commit-when">
+          authored {timeAgo(detail.authorDate)}
+        </span>
+        {committedApart && (
+          <span
+            className="commit-when"
+            title={`${detail.committer} <${detail.committerEmail}>, ${exactTime(detail.commitDate)}`}
+            data-testid="commit-committer"
+          >
+            · committed by {detail.committer} {timeAgo(detail.commitDate)}
+          </span>
+        )}
+        <Box sx={{ flex: 1 }} />
+        <CopySha sha={detail.id} />
+      </Box>
+      {text ? <Typography className="commit-body">{text}</Typography> : null}
+      {trailers.length > 0 && (
+        <Box className="commit-trailers" data-testid="commit-trailers">
+          {trailers.map((t, i) => (
+            <span key={i} className="commit-trailer" title={`${t.key}: ${t.value}`}>
+              <span className="commit-trailer-key">{t.key}</span>
+              {/^https?:\/\//.test(t.value) ? (
+                <a href={t.value} target="_blank" rel="noreferrer">
+                  {t.value.replace(/^https?:\/\//, "")}
+                </a>
+              ) : (
+                <span>{t.value.replace(/\s*<[^>]*>$/, "")}</span>
+              )}
+            </span>
+          ))}
+        </Box>
+      )}
       {detail.refs.length > 0 && (
         <Box className="commit-refs" data-testid="commit-refs">
           <Typography variant="caption" color="text.secondary" component="span" className="commit-refs-label">
@@ -86,33 +134,44 @@ export function CommitDetailView({
           />
         </Box>
       )}
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-        Author: {detail.author} &lt;{detail.authorEmail}&gt;
-        <Box component="span" sx={{ ml: 2, color: "text.disabled" }}>
-          {formatWhen(detail.authorDate)}
-        </Box>
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        Committer: {detail.committer} &lt;{detail.committerEmail}&gt;
-        <Box component="span" sx={{ ml: 2, color: "text.disabled" }}>
-          {formatWhen(detail.commitDate)}
-        </Box>
-      </Typography>
       {detail.parents.length > 0 && (
-        <Typography variant="caption" sx={{ display: "block", mt: 1, fontFamily: MONO_FONT }}>
-          Parents: {detail.parents.map((p) => p.slice(0, 7)).join(" ")}
-        </Typography>
+        <Box className="commit-parents" data-testid="commit-parents">
+          <span className="commit-refs-label">{detail.parents.length > 1 ? "Parents" : "Parent"}</span>
+          {detail.parents.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="commit-sha-chip"
+              title={`Go to ${p}`}
+              onClick={() => onSelectRef?.(p, "local")}
+            >
+              {p.slice(0, 7)}
+            </button>
+          ))}
+        </Box>
       )}
-      <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block", fontFamily: MONO_FONT }}>
-        {detail.id}
-      </Typography>
-    </>
+    </Box>
   )
 }
 
-function formatWhen(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso.replace("T", " ").slice(0, 16)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+/** v0.24.0: the full SHA, shortened, that copies itself. */
+function CopySha({ sha }: { sha: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      className="commit-sha-chip"
+      data-testid="commit-sha"
+      title={`${sha} (click to copy)`}
+      onClick={() => {
+        void copyToClipboard(sha).then(() => {
+          setCopied(true)
+          window.setTimeout(() => setCopied(false), 1400)
+        })
+      }}
+    >
+      {copied ? "copied" : sha.slice(0, 10)}
+      <ContentCopyIcon sx={{ fontSize: 12, ml: 0.5, opacity: 0.7 }} />
+    </button>
+  )
 }

@@ -191,7 +191,13 @@ public sealed partial class GitHost
     {
         string path = AgentReviewPath(id);
         if (!File.Exists(path)) return null;
-        return JsonSerializer.Deserialize<AgentReviewDto>(File.ReadAllText(path), AgentReviewJson);
+        try { return JsonSerializer.Deserialize<AgentReviewDto>(File.ReadAllText(path), AgentReviewJson); }
+        catch (JsonException ex)
+        {
+            // v0.24.0: a review file cut short or hand-edited was an HTTP 500
+            // with a stack trace; it is named, and left on disk untouched.
+            throw new DamagedFileException($"the review file {Path.GetFileName(path)} is damaged and cannot be read ({ex.Message}); it is left in .powergit/agent-reviews as it is", ex);
+        }
     }
 
     public AgentReviewDto ResolveAgentReview(string id, AgentReviewResolveRequest req)

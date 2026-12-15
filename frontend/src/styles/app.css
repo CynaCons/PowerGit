@@ -112,6 +112,20 @@ html {
   background: var(--pg-grid-hover, rgba(37, 99, 235, 0.08));
 }
 
+/* v0.24.0: a run of commits by one author names them once at full strength;
+   the rows below step back (the disc stays, the author-same mark wins). The
+   SHA column reads as reference, not content. */
+.grid-row .author.author-repeat {
+  color: var(--pg-text-meta, #6b7280);
+}
+.grid-row .sha,
+.grid-row .date {
+  font-variant-numeric: tabular-nums;
+}
+.grid-row:not(.selected) .sha {
+  color: var(--pg-text-meta, #6b7280);
+}
+
 /* The selected commit's author on every loaded row by that author (v0.18.1,
    class author-same computed in RevisionGrid's row render): a primary ring
    on the disc and the name in text colour at weight 600. Colour-only marks
@@ -180,6 +194,27 @@ html {
 }
 /* v0.14.3: with syntax colours on the tokens, the added/removed state moves
    to a tint behind the line (the sign keeps its green/red). */
+
+/* v0.24.0: git's plumbing lines are kept in the rows (copy, review keys) but
+   not drawn; a hunk header is a quiet band, a note (new file, rename) muted. */
+.diff-row-plumbing {
+  display: none;
+}
+.diff-row-hunk {
+  background: var(--pg-surface-sunken, #f3f4f6);
+  /* Shadows, not borders: the row keeps its exact height in the virtual list. */
+  box-shadow:
+    inset 0 1px 0 var(--pg-border-soft, #e5e7eb),
+    inset 0 -1px 0 var(--pg-border-soft, #e5e7eb);
+}
+.diff-row-hunk .diff-row-text span,
+.diff-row-note .diff-row-text span {
+  color: var(--pg-text-meta, #6b7280) !important;
+  font-weight: 400 !important;
+}
+.diff-row-hunk .diff-row-text {
+  font-size: 0.92em;
+}
 .diff-row-added {
   background: var(--pg-diff-added-bg, rgba(24, 145, 0, 0.1));
 }
@@ -584,6 +619,109 @@ a.ref.pr:hover {
 .commit-refs-label {
   min-width: 32px;
   margin-right: 2px;
+}
+
+/* v0.24.0: the Commit tab reads as a header, not as git show's text: the
+   subject, one byline (who, when; the committer only when it differs), the
+   message, its trailers as quiet chips, then refs and parents. */
+.commit-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 980px;
+}
+.commit-subject.MuiTypography-root {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0;
+}
+.commit-byline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--pg-text-secondary, #4b5563);
+}
+.commit-byline .commit-disc {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+  margin-right: 0;
+}
+.commit-author {
+  color: var(--pg-text, #101827);
+  font-weight: 600;
+}
+.commit-when {
+  color: var(--pg-text-meta, #6b7280);
+}
+.commit-body.MuiTypography-root {
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: var(--pg-text, #101827);
+}
+.commit-trailers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.commit-trailer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--pg-border-soft, #e5e7eb);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--pg-text-secondary, #4b5563);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.commit-trailer-key {
+  color: var(--pg-text-meta, #6b7280);
+}
+.commit-trailer a {
+  color: var(--pg-primary, #1553c9);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.commit-trailer a:hover {
+  text-decoration: underline;
+}
+.commit-parents {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--pg-text-meta, #6b7280);
+}
+.commit-sha-chip {
+  display: inline-flex;
+  align-items: center;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pg-text-secondary, #4b5563);
+  background: var(--pg-surface-sunken, #f3f4f6);
+  border: 1px solid var(--pg-border-soft, #e5e7eb);
+  border-radius: 4px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+.commit-sha-chip:hover {
+  color: var(--pg-primary, #1553c9);
+  border-color: var(--pg-primary, #1553c9);
+}
+.commit-sha-chip:focus-visible {
+  outline: 2px solid var(--pg-focus-ring, #1553c9);
+  outline-offset: 1px;
 }
 .commit-refs .msg-refs {
   flex-wrap: wrap;

@@ -8,13 +8,13 @@ import { FileHistoryView } from "./components/FileHistoryView"
 import { GitConsole } from "./components/GitConsole"
 import { CollapsedLeftPanel, HistoryPane } from "./components/HistoryPane"
 import { StartPaneView } from "./components/StartPaneView"
+import { AgentReviewsView, SettingsView } from "./components/lazyViews"
 import { JobPanel } from "./components/JobPanel"
 import { NavRail } from "./components/NavRail"
 import { OperationBanner } from "./components/OperationBanner"
 import { PanelSplitter } from "./components/PanelSplitter"
 import { RecoveryPanel } from "./components/RecoveryPanel"
 import { RepoTree } from "./components/RepoTree"
-import { SettingsView } from "./components/settings/SettingsView"
 import { StatusBar } from "./components/StatusBar"
 import { EngineProvider, type EngineClient } from "./engine"
 import { focusGrid } from "./hooks/focusGrid"
@@ -33,7 +33,7 @@ import { useSettingsPage } from "./hooks/useSettingsPage"
 import { useZoomHotkeys } from "./hooks/useZoomHotkeys"
 import { useStable } from "./hooks/useStable"
 import { useStatusNote } from "./hooks/useStatusNote"
-import { prefetchCommit } from "./engine/commitCache"
+import { prefetchCommit, prefetchNeighbours } from "./engine/commitCache"
 import { useBarLayout } from "./theme/barLayout"
 import { TitleStrip } from "./components/TitleStrip"
 import { CommandRail } from "./components/CommandRail"
@@ -47,7 +47,6 @@ import { useBrowseHotkeys } from "./hooks/useBrowseHotkeys"
 import { useStartPane } from "./hooks/useStartPane"
 import { useDiagnosticSnapshot } from "./hooks/useDiagnosticSnapshot"
 import { useHeartbeat } from "./hooks/useHeartbeat"
-import { AgentReviewsView } from "./components/agentReviews/AgentReviewsView"
 import { useAgentReviewsChrome } from "./hooks/useAgentReviewsChrome"
 
 // Composition only: the hooks own the state, the components own the pixels,
@@ -172,7 +171,8 @@ export default function App({ base }: { base: EngineClient }) {
   // mid-render interrupts the deferred render and costs more than it saves.
   useEffect(() => {
     prefetchCommit(client, current?.rev.id ?? null)
-  }, [client, current])
+    return prefetchNeighbours(client, [rows[selected - 1]?.rev.id, rows[selected + 1]?.rev.id])
+  }, [client, current]) // eslint-disable-line react-hooks/exhaustive-deps -- neighbours of this selection
   const chrome = useStable({
     refresh: () => refresh().catch(() => undefined),
     // Reads `rows` at invocation time: RevisionRow keeps its click callbacks
@@ -190,7 +190,8 @@ export default function App({ base }: { base: EngineClient }) {
     selectTarget: (sha: string) => void history.jumpToRef(sha),
     // A ref chip in the Commit tab (v0.18.3): the tree's click, by name.
     selectRef: (name: string) => {
-      const sha = findRefTarget(refs, name)
+      // v0.24.0: a full commit id (the Commit tab's parents) jumps there too.
+      const sha = findRefTarget(refs, name) ?? (/^[0-9a-f]{40}$/.test(name) ? name : null)
       if (sha) void history.jumpToRef(sha)
     },
     collapseLeft: () => setLeftOpen(false),

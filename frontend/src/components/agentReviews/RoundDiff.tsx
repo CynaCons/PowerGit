@@ -204,6 +204,41 @@ function RowsTable({ wrap, children }: { wrap: boolean; children: React.ReactNod
             fontVariantNumeric: "tabular-nums",
             tabSize: 4,
           },
+          // v0.24.0: a line's look comes from these classes, not from an sx
+          // per cell (five emotion rules per line made a 1,000-line file take
+          // ~500 ms to open in the review).
+          "& td.rn": {
+            color: "var(--pg-diff-gutter)",
+            textAlign: "right",
+            px: 0.75,
+            width: "1%",
+            whiteSpace: "nowrap",
+            userSelect: "none",
+            cursor: "default",
+          },
+          // One width for every card and gap of the file, so the code lines up
+          // (a table cell ignores min-width; an inline block in it does not).
+          "& td.rn > span": { display: "inline-block", minWidth: "var(--round-num-w)" },
+          "& td.rm": { width: 20, minWidth: 20, p: 0, verticalAlign: "top", cursor: "default" },
+          "& td.rm .diff-row-mark": { height: 18, cursor: "inherit" },
+          "& td.rt": {
+            whiteSpace: wrap ? "pre-wrap" : "pre",
+            overflowWrap: wrap ? "anywhere" : "normal",
+            pl: "6px",
+            pr: 1,
+            color: "text.primary",
+          },
+          "& td.pick": { cursor: "pointer" },
+          "& tr.rl-add td.rm, & tr.rl-add td.rt": { bgcolor: ROW_TINT.add[0] },
+          "& tr.rl-remove td.rm, & tr.rl-remove td.rt": { bgcolor: ROW_TINT.remove[0] },
+          // v0.22.13: the bar says added or removed; the sign left the code.
+          "& tr.rl-add td.rm": { boxShadow: `inset -3px 0 0 ${ROW_TINT.add[1]}` },
+          "& tr.rl-remove td.rm": { boxShadow: `inset -3px 0 0 ${ROW_TINT.remove[1]}` },
+          "& tr.rl-add td.rt": { color: "var(--pg-diff-added)" },
+          "& tr.rl-remove td.rt": { color: "var(--pg-diff-removed)" },
+          "& tr.diff-row-review-todo td.rt": { boxShadow: STRIPE.todo },
+          "& tr.diff-row-review-rejected td.rt": { boxShadow: STRIPE.rejected },
+          "& tr.rl-picked": { boxShadow: "inset 3px 0 0 var(--pg-grid-sel-border, #2563eb)" },
         }}
       >
         <tbody>{children}</tbody>
@@ -366,9 +401,6 @@ function LineRow({ row, ...p }: LineProps & { row: HunkRow }) {
   const state = row.kind === "context" ? undefined : p.doc?.files[p.path]?.lines[row.key]
   const { comments, loose } = lineComments(p, row.key)
   const picked = p.picked?.path === p.path && p.picked.key === row.key
-  const [bg, bar] = ROW_TINT[row.kind]
-  const fg =
-    row.kind === "add" ? "var(--pg-diff-added)" : row.kind === "remove" ? "var(--pg-diff-removed)" : "text.primary"
   const tokens = p.tokens?.get(row)
   // v0.21.9, owner: "line by line check marks, approve or discard, just like
   // the normal human review in the diff": the human review's mark (app.css
@@ -376,70 +408,30 @@ function LineRow({ row, ...p }: LineProps & { row: HunkRow }) {
   // the round can still change.
   const markable = p.editable && row.kind !== "context"
   const shown = row.kind === "context" ? undefined : (state ?? (p.editable ? "todo" : undefined))
-  const num = {
-    color: "var(--pg-diff-gutter)",
-    textAlign: "right",
-    px: 0.75,
-    width: "1%",
-    whiteSpace: "nowrap",
-    // One width for every card and gap of the file, so the code lines up
-    // (a table cell ignores min-width; an inline block in it does not).
-    "& > span": { display: "inline-block", minWidth: "var(--round-num-w)" },
-    userSelect: "none",
-    cursor: p.editable ? "pointer" : "default",
-  } as const
+  const cls = [`rl-${row.kind}`, shown && `diff-row-review-${shown}`, picked && "rl-picked"].filter(Boolean).join(" ")
+  const pickLine = () => p.editable && p.onPick(row.key)
+  const numCls = p.editable ? "rn pick" : "rn"
   return (
     <>
-      <Box
-        component="tr"
-        data-testid="round-line"
-        data-key={row.key}
-        data-kind={row.kind}
-        data-mark={state ?? ""}
-        className={shown ? `diff-row-review-${shown}` : undefined}
-        sx={{ boxShadow: picked ? "inset 3px 0 0 var(--pg-grid-sel-border, #2563eb)" : "none" }}
-      >
-        <Box component="td" sx={num} onClick={() => p.editable && p.onPick(row.key)} title="Comment on this line">
+      <tr data-testid="round-line" data-key={row.key} data-kind={row.kind} data-mark={state ?? ""} className={cls}>
+        <td className={numCls} onClick={pickLine} title="Comment on this line">
           <span>{row.oldNum ?? ""}</span>
-        </Box>
-        <Box component="td" sx={num} onClick={() => p.editable && p.onPick(row.key)} title="Comment on this line">
+        </td>
+        <td className={numCls} onClick={pickLine} title="Comment on this line">
           <span>{row.newNum ?? ""}</span>
-        </Box>
-        <Box
-          component="td"
+        </td>
+        <td
           data-testid="round-mark"
+          className={markable ? "rm pick" : "rm"}
           onClick={() => markable && p.onMark(row.key, cycle(state))}
           title={markable ? "Accept, reject or clear this line" : undefined}
-          sx={{
-            width: 20,
-            minWidth: 20,
-            p: 0,
-            verticalAlign: "top",
-            cursor: markable ? "pointer" : "default",
-            bgcolor: bg,
-            // v0.22.13: the bar says added or removed; the sign left the code.
-            boxShadow: bar ? `inset -3px 0 0 ${bar}` : "none",
-            "& .diff-row-mark": { height: 18, cursor: "inherit" },
-          }}
         >
           <span className="diff-row-mark" />
-        </Box>
-        <Box
-          component="td"
-          data-testid="round-text"
-          sx={{
-            whiteSpace: p.wrap ? "pre-wrap" : "pre",
-            overflowWrap: p.wrap ? "anywhere" : "normal",
-            bgcolor: bg,
-            color: fg,
-            pl: "6px",
-            pr: 1,
-            boxShadow: (shown && STRIPE[shown]) ?? "none",
-          }}
-        >
+        </td>
+        <td data-testid="round-text" className="rt">
           {tokens ? codeTokens(tokens) : row.text}
-        </Box>
-      </Box>
+        </td>
+      </tr>
       {(comments.length > 0 || loose.length > 0 || picked) && (
         <LineThreads p={p} line={row.key} comments={comments} loose={loose} picked={picked} />
       )}

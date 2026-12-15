@@ -70,6 +70,11 @@ struct EngineState {
     /// mean the user cannot see the page's answer.
     presses: Mutex<Vec<Instant>>,
     started: Instant,
+    /// v0.24.0: when the sidecar was last spawned; the health monitor leaves
+    /// a fresh engine its start-up time before it judges it.
+    spawned: Mutex<Instant>,
+    /// v0.24.0: health checks the running sidecar failed in a row.
+    health_misses: Mutex<u32>,
     /// v0.15.6: the paint / main-loop liveness probe (probe.rs), shared
     /// with the GTK signal handlers and the liveness thread.
     probe: Arc<probe::Probe>,
@@ -684,6 +689,91 @@ fn write_snapshot(app: &AppHandle, frontend: String, trigger: &str) -> Result<St
 }
 
 /// The watchdog loop: watchdog.rs decides, this applies the effects.
+/// v0.24.0: how often the shell asks the running engine for /health, how
+/// long each ask may take, and how many misses in a row mean it is hung.
+const HEALTH_INTERVAL: Duration = Duration::from_secs(10);
+const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
+const HEALTH_MISSES: u32 = 4;
+/// A freshly spawned engine is not judged before this.
+const HEALTH_GRACE: Duration = Duration::from_secs(30);
+
+/// What the health monitor does after one check.
+#[derive(Debug, PartialEq)]
+enum HealthVerdict {
+    Fine,
+    Miss(u32),
+    Hung,
+}
+
+fn health_verdict(misses: u32, answered: bool) -> HealthVerdict {
+    if answered {
+        HealthVerdict::Fine
+    } else if misses + 1 >= HEALTH_MISSES {
+        HealthVerdict::Hung
+    } else {
+        HealthVerdict::Miss(misses + 1)
+    }
+}
+
+/// v0.24.0: the supervisor restarted a sidecar that exited, but one that
+/// stayed alive and stopped answering (a deadlock, a starved thread pool)
+/// left the app on "Engine unreachable" until it was closed. The monitor
+/// kills a sidecar that misses /health HEALTH_MISSES times in a row; its exit
+/// then goes through the normal supervised restart.
+fn spawn_health_monitor(handle: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(HEALTH_INTERVAL);
+        if is_exiting(&handle) {
+            return;
+        }
+        let state = handle.state::<EngineState>();
+        if state.child.lock().expect("engine state mutex poisoned").is_none() {
+            continue;
+        }
+        if state.spawned.lock().expect("spawned mutex poisoned").elapsed() < HEALTH_GRACE {
+            continue;
+        }
+        let answered = tinyhttp::get(state.port, "/health", &state.token, HEALTH_TIMEOUT).is_ok();
+        let misses = *state.health_misses.lock().expect("health mutex poisoned");
+        match health_verdict(misses, answered) {
+            HealthVerdict::Fine => *state.health_misses.lock().expect("health mutex poisoned") = 0,
+            HealthVerdict::Miss(n) => {
+                *state.health_misses.lock().expect("health mutex poisoned") = n;
+                log_line(&state, &format!("engine missed /health ({n} of {HEALTH_MISSES})"));
+            }
+            HealthVerdict::Hung => {
+                *state.health_misses.lock().expect("health mutex poisoned") = 0;
+                log_line(&state, "engine alive but not answering /health; stopping it so it restarts");
+                if let Some(child) = state.child.lock().expect("engine state mutex poisoned").take() {
+                    let _ = child.kill();
+                }
+            }
+        }
+    });
+}
+
+/// v0.24.0: the recovery panel's Retry after the supervisor gave up. Its copy
+/// always said "retry restarts it", but Retry only polled /health again, so
+/// once the restart allowance was spent the engine stayed down until the app
+/// was closed. Starts the sidecar again when none runs; true when it did.
+#[tauri::command]
+fn restart_engine(handle: AppHandle) -> bool {
+    let state = handle.state::<EngineState>();
+    if is_exiting(&handle) || state.child.lock().expect("engine state mutex poisoned").is_some() {
+        return false;
+    }
+    *state.restarts.lock().expect("restart state poisoned") = (0, Instant::now());
+    log_line(&state, "restart requested from the recovery panel");
+    spawn_engine(handle.clone());
+    let _ = handle.emit(
+        "engine-restarted",
+        EngineRestarted {
+            base_url: state.base_url.clone(),
+        },
+    );
+    true
+}
+
 fn spawn_watchdog(handle: AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
@@ -932,6 +1022,8 @@ fn spawn_engine(handle: AppHandle) {
             &format!("sidecar started on port {port} (pid {})", child.pid()),
         );
         *state.child.lock().expect("engine state mutex poisoned") = Some(child);
+        *state.spawned.lock().expect("spawned mutex poisoned") = Instant::now();
+        *state.health_misses.lock().expect("health mutex poisoned") = 0;
 
         let mut status = String::from("terminated");
         while let Some(event) = rx.recv().await {
@@ -1063,7 +1155,8 @@ pub fn run() {
             last_incident,
             log_dir,
             open_terminal,
-            recover
+            recover,
+            restart_engine
         ])
         .setup(|app| {
             // Absolute and existing is enough: git resolves the toplevel
@@ -1108,6 +1201,8 @@ pub fn run() {
                 crashed: Mutex::new(None),
                 presses: Mutex::new(Vec::new()),
                 started: Instant::now(),
+                spawned: Mutex::new(Instant::now()),
+                health_misses: Mutex::new(0),
                 probe: Arc::new(probe::Probe::new(
                     std::env::var("POWERGIT_PROBE_PAINT").as_deref() != Ok("0"),
                 )),
@@ -1135,6 +1230,7 @@ pub fn run() {
 
             spawn_engine(app.handle().clone());
             spawn_watchdog(app.handle().clone());
+            spawn_health_monitor(app.handle().clone());
             crash_hooks::install(app.handle(), note_crash);
             if state.probe.enabled {
                 #[cfg(target_os = "linux")]
@@ -1182,6 +1278,15 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn health_monitor_stops_an_engine_only_after_misses_in_a_row() {
+        assert_eq!(health_verdict(0, true), HealthVerdict::Fine);
+        assert_eq!(health_verdict(2, true), HealthVerdict::Fine);
+        assert_eq!(health_verdict(0, false), HealthVerdict::Miss(1));
+        assert_eq!(health_verdict(HEALTH_MISSES - 2, false), HealthVerdict::Miss(HEALTH_MISSES - 1));
+        assert_eq!(health_verdict(HEALTH_MISSES - 1, false), HealthVerdict::Hung);
+    }
+
     use super::*;
 
     #[test]
@@ -1252,6 +1357,8 @@ mod tests {
             crashed: Mutex::new(None),
             presses: Mutex::new(Vec::new()),
             started: Instant::now(),
+            spawned: Mutex::new(Instant::now()),
+            health_misses: Mutex::new(0),
             probe: Arc::new(probe::Probe::new(false)),
         }
     }

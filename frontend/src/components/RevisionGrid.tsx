@@ -5,6 +5,7 @@ import { authorIdentity } from "../graph/authorIdentity"
 import { drawRows, graphWidth } from "../graph/draw"
 import { useGraphOptions } from "../graph/graphOptions"
 import { useAuthorDiscs } from "../theme/authorDiscs"
+import { useGridDates } from "../theme/gridDates"
 import { getZoom, useZoom } from "../theme/zoom"
 import { GraphOptionsBar } from "./GraphOptionsBar"
 import { RevisionRow } from "./RevisionRow"
@@ -126,6 +127,7 @@ export function RevisionGrid({
   // author-same, set here in the render, never by a DOM pass). A pending row
   // has no author, so it never selects one and never carries the class.
   const discs = useAuthorDiscs()
+  const dates = useGridDates()
   const selectedAuthor = rows[selected]?.rev.author || null
   const markedAuthor = graphOptions.authorMark ? selectedAuthor : null
   // Last SHA the auto-scroll effect actually settled on. A --date-order
@@ -495,6 +497,8 @@ export function RevisionGrid({
                 selected={item.index === selected}
                 hovered={item.index === hovered}
                 sameAuthor={markedAuthor !== null && row.rev.author === markedAuthor}
+                repeatAuthor={item.index > 0 && rows[item.index - 1]?.rev.author === row.rev.author}
+                dates={dates}
                 identity={discs && row.rev.author ? authorIdentity(row.rev.author) : null}
                 expanded={row.rev.id === expandedSha}
                 budget={budget}

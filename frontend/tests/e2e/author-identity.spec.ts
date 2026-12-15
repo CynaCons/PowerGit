@@ -61,7 +61,7 @@ test.describe("author identity in the graph", () => {
 
   test("every commit shows a disc with the author's initials", async ({ page }) => {
     const rows = page.getByTestId("grid-row")
-    await expect(page.locator(".author-disc")).toHaveCount(HISTORY.length)
+    await expect(page.locator(".grid-row .author-disc")).toHaveCount(HISTORY.length)
     for (let i = 0; i < HISTORY.length; i++) {
       const a = AUTHORS[HISTORY[i]]
       await expect(rows.nth(i).locator(".author")).toContainText(a.name)
@@ -183,8 +183,8 @@ test.describe("author identity in the graph", () => {
     await page.getByTestId("graph-options-bar").hover()
     await page.getByTestId("graph-author-mark").click()
     await expect(page.locator(".grid-row.author-same")).toHaveCount(0)
-    await expect(page.locator(".author-disc")).toHaveCount(HISTORY.length)
-    for (const disc of await page.locator(".author-disc").all()) expect(await boxShadow(disc)).toBe("none")
+    await expect(page.locator(".grid-row .author-disc")).toHaveCount(HISTORY.length)
+    for (const disc of await page.locator(".grid-row .author-disc").all()) expect(await boxShadow(disc)).toBe("none")
     // The pill still says who; the choice is remembered.
     await expect(page.getByTestId("graph-author-name")).toHaveText(AUTHORS.ml.name)
     await expect(page.getByTestId("graph-author-mark")).toHaveAttribute("aria-pressed", "false")
@@ -213,6 +213,6 @@ test.describe("author identity in the graph", () => {
     await page.getByTestId("settings-reset-appearance.authorDiscs").click()
     await expect(box).toBeChecked()
     await page.keyboard.press("Escape")
-    await expect(page.locator(".author-disc")).toHaveCount(HISTORY.length)
+    await expect(page.locator(".grid-row .author-disc")).toHaveCount(HISTORY.length)
   })
 })

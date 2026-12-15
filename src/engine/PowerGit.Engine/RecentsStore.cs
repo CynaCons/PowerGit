@@ -59,7 +59,7 @@ public static class RecentsStore
                 list.RemoveRange(20, list.Count - 20);
             }
 
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(list, Json));
+            Save(list);
         }
     }
 
@@ -75,7 +75,7 @@ public static class RecentsStore
             }
 
             list[index] = list[index] with { Pinned = pinned };
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(list, Json));
+            Save(list);
             return true;
         }
     }
@@ -86,7 +86,7 @@ public static class RecentsStore
         lock (Gate)
         {
             List<RecentInfo> list = [.. Prune(ReadUnlocked()).Where(r => !string.Equals(r.Root, root, StringComparison.OrdinalIgnoreCase))];
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(list, Json));
+            Save(list);
         }
     }
 
@@ -98,18 +98,24 @@ public static class RecentsStore
 
     private static List<RecentInfo> ReadUnlocked()
     {
-        if (!File.Exists(FilePath))
+        // v0.24.0: a damaged recents.json falls back to the copy kept by the
+        // last good write instead of coming back empty.
+        List<RecentInfo>? parsed = null;
+        SafeFile.ReadWithBackup(FilePath, text =>
         {
-            return [];
-        }
+            try { parsed = JsonSerializer.Deserialize<List<RecentInfo>>(text, Json); return parsed is not null; }
+            catch (JsonException) { return false; }
+        });
+        return parsed ?? [];
+    }
 
-        try
+    /// <summary>The recents are a convenience: a write that fails is logged, never the caller's failure.</summary>
+    private static void Save(List<RecentInfo> list)
+    {
+        try { SafeFile.WriteAtomic(FilePath, JsonSerializer.Serialize(list, Json)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return JsonSerializer.Deserialize<List<RecentInfo>>(File.ReadAllText(FilePath), Json) ?? [];
-        }
-        catch
-        {
-            return [];
+            Console.Error.WriteLine($"[engine] could not save the recent repositories: {ex.Message}");
         }
     }
 }

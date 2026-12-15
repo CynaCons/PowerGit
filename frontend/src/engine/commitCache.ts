@@ -89,3 +89,25 @@ export function prefetchCommit(engine: EngineClient, id: string | null) {
   entry.commit.catch(() => undefined)
   entry.changes.catch(() => undefined)
 }
+
+/**
+ * v0.24.0: the rows above and below the selection, fetched once the
+ * selection's own data is in and the engine is idle, so stepping with the
+ * arrow keys finds the next commit's details already here. Real commits only
+ * (the pending rows have no fixed id); skipped while the user is scrubbing.
+ */
+export function prefetchNeighbours(engine: EngineClient, ids: (string | null | undefined)[]): () => void {
+  if (!engine.repoId || isDemoMode()) return () => undefined
+  const timer = window.setTimeout(() => {
+    for (const id of ids) {
+      if (!id || id.length < 16 || cache.has(key(engine, id, DEFAULT_DIFF_OPTIONS))) continue
+      const entry = commitData(engine, id)
+      entry.commit.catch(() => undefined)
+      entry.changes.catch(() => undefined)
+    }
+  }, NEIGHBOUR_DELAY_MS)
+  return () => window.clearTimeout(timer)
+}
+
+/** Long enough that a held arrow key (one selection per frame) never triggers it. */
+const NEIGHBOUR_DELAY_MS = 350

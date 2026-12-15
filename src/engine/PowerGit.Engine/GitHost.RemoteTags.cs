@@ -51,7 +51,7 @@ public sealed partial class GitHost
             Dictionary<string, Dictionary<string, string>> all = ReadRemoteTags(root);
             if (tags is null) all.Remove(remote);
             else all[remote] = tags;
-            File.WriteAllText(file, JsonSerializer.Serialize(all, RemoteTagsJson));
+            SafeFile.WriteAtomic(file, JsonSerializer.Serialize(all, RemoteTagsJson));
         }
     }
 

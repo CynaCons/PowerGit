@@ -14,8 +14,18 @@ namespace PowerGit.Engine;
 /// </summary>
 public sealed partial class GitHost
 {
-    /// <summary>Serialises every read-modify-write of a session file (HTTP and MCP share them).</summary>
-    private readonly object _agentReviewWriteGate = new();
+    /// <summary>
+    ///  Serialises every read-modify-write of a session file (HTTP and MCP share them).
+    ///  v0.24.0: one gate per repository, not per GitHost: the cross-repository
+    ///  inbox answers with a GitHost of its own when the repository is not the
+    ///  open one, and two hosts on one root could each read a session and the
+    ///  later write drop the other's change (an owner's comment and an agent's
+    ///  answer landing together).
+    /// </summary>
+    private object _agentReviewWriteGate => ReviewGates.GetOrAdd(Path.GetFullPath(RequireRoot()), _ => new object());
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> ReviewGates =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public static string RoundKey(string id, int n) => n <= 1 ? id : $"{id}-r{n}";
 

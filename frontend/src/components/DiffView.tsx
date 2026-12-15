@@ -66,6 +66,26 @@ function useDiffTokens(
  *  and its teardown slowed the next click, measured by diff-latency.spec. */
 export const VIRTUALIZE_MIN_LINES = 200
 
+/**
+ * v0.24.0, a lift of the diff's look: git's plumbing lines (diff --git,
+ * index, --- and +++) say nothing the file list does not, so they stay in the
+ * rows (copy, review keys and row indexes are unchanged) but are not drawn;
+ * a hunk header is a quiet band; the lines that do say something (new file,
+ * rename, mode, binary) stay, muted.
+ */
+const PLUMBING = /^(diff --git |index [0-9a-f]+\.\.|--- |\+\+\+ )/
+type HeaderKind = "plumbing" | "hunk" | "note"
+function headerKind(line: GutterLine): HeaderKind {
+  const text = line.segments.map((s) => s.text).join("")
+  if (text.startsWith("@@")) return "hunk"
+  return PLUMBING.test(text) ? "plumbing" : "note"
+}
+const HEADER_CLASS: Record<HeaderKind, string> = {
+  plumbing: " diff-row-plumbing",
+  hunk: " diff-row-hunk",
+  note: " diff-row-note",
+}
+
 /** The characters of `node` that lie inside `range`, "" when the range only touches it. */
 function selectedWithin(range: Range, node: Node): string {
   const r = document.createRange()
@@ -278,7 +298,14 @@ export const DiffView = forwardRef<
     const line = lines[i]
     const selected = selection?.has(i) ?? false
     const highlighted = tokens?.get(i)
-    const kindClass = line.kind === "add" ? " diff-row-added" : line.kind === "remove" ? " diff-row-removed" : ""
+    const kindClass =
+      line.kind === "add"
+        ? " diff-row-added"
+        : line.kind === "remove"
+          ? " diff-row-removed"
+          : line.kind === "other"
+            ? HEADER_CLASS[headerKind(line)]
+            : ""
     // Hunk lines carry their "+"/"-"/" " marker in its own span so the copy
     // handler can leave it out; header rows are copied whole.
     const first = line.segments[0]
@@ -354,6 +381,10 @@ export const DiffView = forwardRef<
         </span>
       </div>
     )
+  }
+  const isPlumbing = (itemIndex: number) => {
+    const item = items[itemIndex]
+    return item.kind === "line" && lines[item.line].kind === "other" && headerKind(lines[item.line]) === "plumbing"
   }
   const renderItem = (itemIndex: number) => {
     const item = items[itemIndex]
@@ -440,8 +471,10 @@ export const DiffView = forwardRef<
           hotkeySurface={review ? "review" : undefined}
           passKeys={review !== undefined}
           wrap={wrap}
-          estimateSize={(i) => (items[i].kind === "note" ? 64 : items[i].kind === "cmd" ? 44 : CODE_LINE_HEIGHT)}
-          measure={(i) => items[i].kind !== "line"}
+          estimateSize={(i) =>
+            items[i].kind === "note" ? 64 : items[i].kind === "cmd" ? 44 : isPlumbing(i) ? 0 : CODE_LINE_HEIGHT
+          }
+          measure={(i) => items[i].kind !== "line" || isPlumbing(i)}
           itemKey={(i) => itemKeyOf(items[i])}
         />
       )}

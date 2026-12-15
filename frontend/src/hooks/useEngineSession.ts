@@ -200,7 +200,17 @@ export function useEngineSession(base: EngineClient) {
     [base],
   )
 
-  const retry = useCallback(() => dispatch({ type: "retry" }), [])
+  // v0.24.0: after the shell gave up restarting a stopped engine, Retry asks
+  // it to start the sidecar again (lib.rs restart_engine); before, Retry only
+  // polled /health, so the engine stayed down until the app was closed.
+  const retry = useCallback(() => {
+    if (phase === "engine-failed" && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      void import("@tauri-apps/api/core")
+        .then(({ invoke }) => invoke<boolean>("restart_engine"))
+        .catch((e: unknown) => report("warn", "engine", `restart request failed: ${describeThrown(e)}`))
+    }
+    dispatch({ type: "retry" })
+  }, [phase])
 
   // Recents live on the engine's disk (recents.json); the page used to ask
   // for them only after a repository had loaded, so the dialog said "No

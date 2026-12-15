@@ -4,7 +4,7 @@ import Button from "@mui/material/Button"
 import IconButton from "@mui/material/IconButton"
 import Typography from "@mui/material/Typography"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { describeThrown, type AgentReview, type EngineClient } from "../../../engine"
+import { describeThrown, type AgentReview, type AgentReviewThread, type EngineClient } from "../../../engine"
 import { askWalkthrough, setWalkthroughPosition } from "../../../engine/agentReviews"
 import { deskGap, paneSx } from "../../../theme/panels"
 import { copyToClipboard } from "../../clipboard"
@@ -42,6 +42,8 @@ import {
 
 const NOTEBOOK_PX = 1100
 const POSITION_MS = 800
+const NO_QUESTIONS: AgentReviewThread[] = []
+const noHot = () => {}
 
 export function WalkthroughScreen({
   engine,
@@ -104,7 +106,7 @@ export function WalkthroughScreen({
     return () => window.clearTimeout(t)
   }, [engine, onChanged, reading, session.id, steps])
 
-  const ask = async (stepId: string, body: string) => {
+  const askNow = async (stepId: string, body: string) => {
     setError(null)
     try {
       await askWalkthrough(engine, session.id, stepId, body)
@@ -114,6 +116,24 @@ export function WalkthroughScreen({
       setError(describeThrown(e))
       throw e
     }
+  }
+
+  // v0.24.0: stable props for the memoised steps; the latest closures run.
+  const latest = useRef({ askNow, setAsking })
+  latest.current = { askNow, setAsking }
+  const ask = useCallback((stepId: string, body: string) => latest.current.askNow(stepId, body), [])
+  const askOpen = useCallback((stepId: string, on: boolean) => setAsking(on ? stepId : null), [])
+  const stepRefs = useRef(new Map<string, (el: HTMLDivElement | null) => void>())
+  const stepRef = (id: string) => {
+    let f = stepRefs.current.get(id)
+    if (!f) {
+      f = (el) => {
+        if (el) stepEls.current.set(id, el)
+        else stepEls.current.delete(id)
+      }
+      stepRefs.current.set(id, f)
+    }
+    return f
   }
 
   // Keys while no text box has the focus: J / K or Space / Shift+Space step,
@@ -294,22 +314,19 @@ export function WalkthroughScreen({
               {steps.map((s, i) => (
                 <StoryStep
                   key={s.id}
-                  ref={(el) => {
-                    if (el) stepEls.current.set(s.id, el)
-                    else stepEls.current.delete(s.id)
-                  }}
+                  ref={stepRef(s.id)}
                   step={s}
                   n={i + 1}
                   walk={walk}
                   active={i === reading}
-                  questions={questions.get(s.id) ?? []}
+                  questions={questions.get(s.id) ?? NO_QUESTIONS}
                   agent={session.agent}
                   hot={i === staged ? hot : null}
-                  onHot={i === staged || notebook ? setHot : () => {}}
+                  onHot={i === staged || notebook ? setHot : noHot}
                   onGo={go}
-                  onAsk={open ? (body) => ask(s.id, body) : null}
+                  onAsk={open ? ask : null}
                   asking={asking === s.id}
-                  onAskOpen={(on) => setAsking(on ? s.id : null)}
+                  onAskOpen={askOpen}
                   notebook={notebook}
                   files={files}
                   tokens={tokens}

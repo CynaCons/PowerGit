@@ -97,8 +97,14 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
         // The refresh echo guard reads the version sampled by this request.
         .WithExposedHeaders("X-PowerGit-Change-Version")));
 
+// v0.24.0: binding failures throw so EngineErrors answers them as JSON.
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
+EngineErrors.WatchProcess();
+
 WebApplication app = builder.Build();
 app.UseCors();
+// After CORS: an error answer keeps the CORS headers the browser needs to read it.
+app.UseMiddleware<EngineErrors>();
 
 // Per-launch shared secret. The Tauri shell generates one and hands it to the
 // sidecar via POWERGIT_ENGINE_TOKEN (dev scripts use frontend/.engine-token);

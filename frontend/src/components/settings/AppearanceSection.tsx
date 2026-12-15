@@ -3,6 +3,7 @@ import Button from "@mui/material/Button"
 import Typography from "@mui/material/Typography"
 import { setThemePreference, useThemePreference, type ThemePreference } from "../../theme/appearance"
 import { setAuthorDiscs, useAuthorDiscs } from "../../theme/authorDiscs"
+import { setGridDates, useGridDates, type GridDates } from "../../theme/gridDates"
 import { setBarLayout, useBarLayout, type BarLayout } from "../../theme/barLayout"
 import { ZOOM_DEFAULT, setZoom, stepZoom, useZoom, zoomPercent } from "../../theme/zoom"
 import { SettingCheck, SettingSelect } from "./controls"
@@ -23,6 +24,7 @@ export function AppearanceSection({ visible }: { visible: Set<SettingId> | null 
   const bar = useBarLayout()
   const zoom = useZoom()
   const discs = useAuthorDiscs()
+  const dates = useGridDates()
   return (
     <SettingsSection id="appearance" visible={visible}>
       <SettingRow
@@ -107,6 +109,22 @@ export function AppearanceSection({ visible }: { visible: Set<SettingId> | null 
         onReset={() => setAuthorDiscs(true)}
       >
         <SettingCheck label="Show" checked={discs} testid="settings-author-discs" onChange={setAuthorDiscs} />
+      </SettingRow>
+      <SettingRow
+        id="appearance.gridDates"
+        hidden={!isShown(visible, "appearance.gridDates")}
+        changed={dates !== "relative"}
+        onReset={() => setGridDates("relative")}
+      >
+        <SettingSelect
+          value={dates}
+          onChange={(v) => setGridDates(v as GridDates)}
+          label="Dates in the history"
+          testid="settings-grid-dates"
+        >
+          <option value="relative">How long ago</option>
+          <option value="exact">Exact time</option>
+        </SettingSelect>
       </SettingRow>
     </SettingsSection>
   )
