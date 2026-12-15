@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box"
 import Typography from "@mui/material/Typography"
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "react"
 import type { Walkthrough, WalkthroughFile } from "../../../engine"
 import type { Token } from "../../../highlight"
 import { paneSx } from "../../../theme/panels"
@@ -27,6 +27,8 @@ const LIVE = ["data-testid", "data-line", "data-step", "data-lit", "id"]
 
 /** A still copy of what the stage showed, and a function that gives it the scroll position it had. */
 function stillCopy(node: HTMLElement): [HTMLElement, () => void] {
+  const code = node.querySelector<HTMLElement>('[data-testid="walkthrough-code"]')
+  if (code) return codeCopy(node, code)
   const copy = node.cloneNode(true) as HTMLElement
   const from = [node, ...node.querySelectorAll<HTMLElement>("*")]
   const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")]
@@ -45,6 +47,38 @@ function stillCopy(node: HTMLElement): [HTMLElement, () => void] {
     }
   }
   return [copy, settle]
+}
+
+/**
+ * v0.24.0: the still copy of a code layer holds only the rows in view. A deep
+ * clone of a whole file (thousands of nodes) and the layout its scroll
+ * restore forced cost ~300 ms per file change; the copy only has to look the
+ * same for the 200 ms of the crossfade.
+ */
+function codeCopy(node: HTMLElement, code: HTMLElement): [HTMLElement, () => void] {
+  const copy = node.cloneNode(false) as HTMLElement
+  const box = code.cloneNode(false) as HTMLElement
+  const top = code.scrollTop
+  const bottom = top + code.clientHeight
+  let offset: number | null = null
+  for (const row of code.children as HTMLCollectionOf<HTMLElement>) {
+    const y = row.offsetTop
+    if (y + row.offsetHeight < top) continue
+    if (y > bottom) break
+    if (offset === null) offset = y - top
+    const r = row.cloneNode(true) as HTMLElement
+    r.removeAttribute("data-line")
+    r.removeAttribute("data-lit")
+    r.querySelector("[data-testid]")?.removeAttribute("data-testid")
+    box.appendChild(r)
+  }
+  for (const name of LIVE) box.removeAttribute(name)
+  box.style.overflow = "hidden"
+  box.style.paddingTop = `${offset ?? 0}px`
+  copy.appendChild(box)
+  copy.style.animation = "none"
+  copy.inert = true
+  return [copy, () => undefined]
 }
 
 /** What the stage shows now. It fades in; on its way out it hands itself to `onLeave`. */
@@ -145,7 +179,7 @@ export function CodeStage({
   const code = useRef<HTMLDivElement | null>(null)
   const key = step ? stageKey(step) : "empty"
   const previous = walk.steps[index - 1]
-  const shown = step ? shownLines(step, files) : null
+  const shown = useMemo(() => (step ? shownLines(step, files) : null), [step, files])
 
   // The layer on its way out leaves a still copy under the one fading in.
   const under = useRef<HTMLDivElement | null>(null)

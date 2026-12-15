@@ -279,13 +279,8 @@ async function tokenizeLinesCached(
   return tokens
 }
 
-/**
- * Tokenizes `code` as `lang` for the diff view (v0.14.3, owner: "automatic
- * language recognition and syntax highlighting" in the diff and commit
- * views): one token list per line, colours from VS Code's Light+ or Dark+
- * theme. Same limits and same null-means-plain contract as highlightToHtml.
- */
-export async function tokenizeLines(
+/** Tokenizes on this thread: the worker's own path, and the fallback when no worker runs. */
+export async function tokenizeLinesHere(
   code: string,
   lang: string | null,
   mode: "light" | "dark",
@@ -300,6 +295,91 @@ export async function tokenizeLines(
   } catch {
     return null
   }
+}
+
+// v0.24.0: the tokenizer worker (highlight.worker.ts). One for the app,
+// started on first use; if it cannot start, errors, or does not answer in
+// WORKER_TIMEOUT_MS, the request is tokenized here instead and the worker
+// is dropped, so a broken worker costs speed, never colours.
+const WORKER_TIMEOUT_MS = 15_000
+type Pending = { resolve: (t: Token[][] | null) => void; fallback: () => void; timer: number }
+let worker: Worker | null | undefined
+let nextId = 1
+const pending = new Map<number, Pending>()
+
+function dropWorker() {
+  worker?.terminate()
+  worker = null
+  for (const [id, p] of pending) {
+    window.clearTimeout(p.timer)
+    pending.delete(id)
+    p.fallback()
+  }
+}
+
+function tokenizer(): Worker | null {
+  if (worker !== undefined) return worker
+  if (typeof Worker === "undefined" || typeof window === "undefined" || import.meta.env.MODE === "test") {
+    worker = null
+    return worker
+  }
+  try {
+    worker = new Worker(new URL("./highlight.worker.ts", import.meta.url), { type: "module" })
+    worker.onmessage = (e: MessageEvent<{ id: number; tokens: Token[][] | null }>) => {
+      const p = pending.get(e.data.id)
+      if (!p) return
+      pending.delete(e.data.id)
+      window.clearTimeout(p.timer)
+      p.resolve(e.data.tokens)
+    }
+    worker.onerror = () => dropWorker()
+  } catch {
+    worker = null
+  }
+  return worker
+}
+
+/**
+ * Tokenizes `code` as `lang` for the diff view (v0.14.3, owner: "automatic
+ * language recognition and syntax highlighting" in the diff and commit
+ * views): one token list per line, colours from VS Code's Light+ or Dark+
+ * theme. Same limits and same null-means-plain contract as highlightToHtml.
+ * Runs in the tokenizer worker when there is one (v0.24.0).
+ */
+export async function tokenizeLines(
+  code: string,
+  lang: string | null,
+  mode: "light" | "dark",
+): Promise<Token[][] | null> {
+  if (!lang || !canHighlight(code)) return null
+  const key = tokenCacheKey(code, lang, mode)
+  const cached = cachedTokens(key)
+  if (cached) return cached
+  const w = tokenizer()
+  if (!w) return tokenizeLinesHere(code, lang, mode)
+  return new Promise((resolve) => {
+    const id = nextId++
+    const fallback = () => void tokenizeLinesHere(code, lang, mode).then(resolve)
+    const timer = window.setTimeout(() => {
+      // An unanswered request means a stuck worker: drop it, colour here.
+      if (pending.has(id)) dropWorker()
+    }, WORKER_TIMEOUT_MS)
+    pending.set(id, {
+      resolve: (tokens) => {
+        if (tokens) putTokens(key, tokens, code.length)
+        resolve(tokens)
+      },
+      fallback,
+      timer,
+    })
+    try {
+      w.postMessage({ id, code, lang, mode })
+    } catch {
+      pending.delete(id)
+      window.clearTimeout(timer)
+      fallback()
+    }
+  })
 }
 
 export const highlightTestHooks = {

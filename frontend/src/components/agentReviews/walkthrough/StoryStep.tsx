@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box"
 import Typography from "@mui/material/Typography"
-import { forwardRef, type KeyboardEvent, type MouseEvent } from "react"
+import { forwardRef, memo, useCallback, type KeyboardEvent, type MouseEvent } from "react"
 import type { AgentReviewThread, Walkthrough, WalkthroughFile, WalkthroughStep } from "../../../engine"
 import type { Token } from "../../../highlight"
 import { Markdown } from "../../Markdown"
@@ -41,255 +41,261 @@ function kindLabel(step: WalkthroughStep) {
   return step.actor ?? "note"
 }
 
-export const StoryStep = forwardRef<
-  HTMLDivElement,
-  {
-    step: WalkthroughStep
-    n: number
-    walk: Walkthrough
-    active: boolean
-    questions: AgentReviewThread[]
-    agent: string | null
-    hot: number | null
-    onHot: (line: number | null) => void
-    onGo: (id: string) => void
-    onAsk: ((body: string) => Promise<void>) | null
-    asking: boolean
-    onAskOpen: (open: boolean) => void
-    notebook: boolean
-    files: Map<string, WalkthroughFile>
-    tokens: Map<string, Token[][]>
-    assets: Map<string, string>
-  }
->(function StoryStep(
-  {
-    step,
-    n,
-    walk,
-    active,
-    questions,
-    agent,
-    hot,
-    onHot,
-    onGo,
-    onAsk,
-    asking,
-    onAskOpen,
-    notebook,
-    files,
-    tokens,
-    assets,
-  },
-  ref,
-) {
-  const shown = notebook ? shownLines(step, files) : null
-  const pick = (e: MouseEvent<HTMLDivElement>) => {
-    const head = e.currentTarget.querySelector("[data-testid='walkthrough-step-head']")
-    const on = e.target as HTMLElement
-    const own = on.closest(OWN_CLICK)
-    if (own && own !== head) return
-    // Dragging over the text to select it is not a click on the step.
-    if (window.getSelection()?.toString()) return
-    onGo(step.id)
-  }
-  const pickByKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Enter" && e.key !== " ") return
-    // Space on a step's heading goes to that step, not (as elsewhere) to the next one.
-    e.preventDefault()
-    e.stopPropagation()
-    onGo(step.id)
-  }
-  return (
-    <Box
-      ref={ref}
-      className="wt-step"
-      data-testid="walkthrough-step"
-      data-step={step.id}
-      data-kind={step.kind}
-      data-active={active ? "true" : "false"}
-      onClick={pick}
-      sx={{
-        position: "relative",
-        mx: 1,
-        my: 0.5,
-        pl: 5.5,
-        pr: 2,
-        pt: 1.75,
-        pb: 1.25,
-        borderRadius: 2,
-        cursor: active ? "auto" : "pointer",
-        bgcolor: active ? "var(--pg-agent-bg)" : "transparent",
-        transition: `background-color ${tone}`,
-        "&:hover": { bgcolor: active ? "var(--pg-agent-bg)" : "var(--pg-surface-sunken)" },
-        // Quieter, not faded out: the next step can be read before it takes over.
-        "& > .wt-step-text": {
-          opacity: active || notebook ? 1 : 0.74,
-          transition: `opacity ${tone}`,
-        },
-        "&:hover > .wt-step-text": { opacity: 1 },
-        "@media (prefers-reduced-motion: reduce)": {
-          transition: "none",
-          "& > .wt-step-text": { transition: "none" },
-        },
-      }}
-    >
+// v0.24.0: memoised, so scrolling the story (which moves the step being
+// read) re-renders the two steps whose state changed, not every step's Markdown.
+export const StoryStep = memo(
+  forwardRef<
+    HTMLDivElement,
+    {
+      step: WalkthroughStep
+      n: number
+      walk: Walkthrough
+      active: boolean
+      questions: AgentReviewThread[]
+      agent: string | null
+      hot: number | null
+      onHot: (line: number | null) => void
+      onGo: (id: string) => void
+      onAsk: ((id: string, body: string) => Promise<void>) | null
+      asking: boolean
+      onAskOpen: (id: string, open: boolean) => void
+      notebook: boolean
+      files: Map<string, WalkthroughFile>
+      tokens: Map<string, Token[][]>
+      assets: Map<string, string>
+    }
+  >(function StoryStep(
+    {
+      step,
+      n,
+      walk,
+      active,
+      questions,
+      agent,
+      hot,
+      onHot,
+      onGo,
+      onAsk,
+      asking,
+      onAskOpen,
+      notebook,
+      files,
+      tokens,
+      assets,
+    },
+    ref,
+  ) {
+    const shown = notebook ? shownLines(step, files) : null
+    const askHere = useCallback((body: string) => onAsk!(step.id, body), [onAsk, step.id])
+    const askOpenHere = useCallback((on: boolean) => onAskOpen(step.id, on), [onAskOpen, step.id])
+    const pick = (e: MouseEvent<HTMLDivElement>) => {
+      const head = e.currentTarget.querySelector("[data-testid='walkthrough-step-head']")
+      const on = e.target as HTMLElement
+      const own = on.closest(OWN_CLICK)
+      if (own && own !== head) return
+      // Dragging over the text to select it is not a click on the step.
+      if (window.getSelection()?.toString()) return
+      onGo(step.id)
+    }
+    const pickByKey = (e: KeyboardEvent<HTMLDivElement>) => {
+      if (e.key !== "Enter" && e.key !== " ") return
+      // Space on a step's heading goes to that step, not (as elsewhere) to the next one.
+      e.preventDefault()
+      e.stopPropagation()
+      onGo(step.id)
+    }
+    return (
       <Box
-        data-testid="walkthrough-step-head"
-        role="button"
-        tabIndex={0}
-        aria-current={active ? "step" : undefined}
-        aria-label={`Step ${n}: ${step.title}`}
-        onKeyDown={pickByKey}
+        ref={ref}
+        className="wt-step"
+        data-testid="walkthrough-step"
+        data-step={step.id}
+        data-kind={step.kind}
+        data-active={active ? "true" : "false"}
+        onClick={pick}
         sx={{
-          borderRadius: 1,
-          outline: "none",
-          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 3 },
+          position: "relative",
+          mx: 1,
+          my: 0.5,
+          pl: 5.5,
+          pr: 2,
+          pt: 1.75,
+          pb: 1.25,
+          borderRadius: 2,
+          cursor: active ? "auto" : "pointer",
+          bgcolor: active ? "var(--pg-agent-bg)" : "transparent",
+          transition: `background-color ${tone}`,
+          "&:hover": { bgcolor: active ? "var(--pg-agent-bg)" : "var(--pg-surface-sunken)" },
+          // Quieter, not faded out: the next step can be read before it takes over.
+          "& > .wt-step-text": {
+            opacity: active || notebook ? 1 : 0.74,
+            transition: `opacity ${tone}`,
+          },
+          "&:hover > .wt-step-text": { opacity: 1 },
+          "@media (prefers-reduced-motion: reduce)": {
+            transition: "none",
+            "& > .wt-step-text": { transition: "none" },
+          },
         }}
       >
         <Box
-          aria-hidden
+          data-testid="walkthrough-step-head"
+          role="button"
+          tabIndex={0}
+          aria-current={active ? "step" : undefined}
+          aria-label={`Step ${n}: ${step.title}`}
+          onKeyDown={pickByKey}
           sx={{
-            position: "absolute",
-            left: 12,
-            top: 15,
-            width: 24,
-            height: 24,
-            borderRadius: "50%",
-            display: "grid",
-            placeItems: "center",
-            fontSize: 12,
-            fontWeight: 700,
-            fontVariantNumeric: "tabular-nums",
-            border: "1.5px solid",
-            borderColor: active ? "var(--pg-agent)" : "var(--pg-border-strong)",
-            bgcolor: active ? "var(--pg-agent)" : "var(--pg-surface)",
-            color: active ? "var(--pg-surface)" : "text.secondary",
-            transition: `background-color ${tone}, color ${tone}, border-color ${tone}`,
-            ".wt-step:hover &": {
-              borderColor: "var(--pg-agent)",
-              color: active ? "var(--pg-surface)" : "var(--pg-agent)",
-            },
-            "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+            borderRadius: 1,
+            outline: "none",
+            "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 3 },
           }}
         >
-          {n}
-        </Box>
-        <Typography
-          sx={{
-            fontSize: 11.5,
-            lineHeight: "16px",
-            color: active ? "var(--pg-agent)" : "text.secondary",
-            fontWeight: 500,
-            mb: 0.25,
-            transition: `color ${tone}`,
-          }}
-        >
-          {kindLabel(step)}
-          {step.kind === "code" && step.file && ` · ${step.file.slice(step.file.lastIndexOf("/") + 1)}`}
-        </Typography>
-        <Typography component="h3" sx={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.35 }}>
-          {step.title}
-        </Typography>
-      </Box>
-      <Box className="wt-step-text" sx={{ fontSize: 14, lineHeight: 1.6, mt: 0.5, "& p": { my: 0.5 } }}>
-        <Markdown text={linkSteps(step.body, walk.steps)} />
-      </Box>
-
-      {notebook && step.kind === "code" && step.file && (
-        <Box sx={{ mt: 1, border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
           <Box
+            aria-hidden
             sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1,
-              px: 1.25,
-              py: 0.5,
-              borderBottom: 1,
-              borderColor: "divider",
-              flexWrap: "wrap",
+              position: "absolute",
+              left: 12,
+              top: 15,
+              width: 24,
+              height: 24,
+              borderRadius: "50%",
+              display: "grid",
+              placeItems: "center",
+              fontSize: 12,
+              fontWeight: 700,
+              fontVariantNumeric: "tabular-nums",
+              border: "1.5px solid",
+              borderColor: active ? "var(--pg-agent)" : "var(--pg-border-strong)",
+              bgcolor: active ? "var(--pg-agent)" : "var(--pg-surface)",
+              color: active ? "var(--pg-surface)" : "text.secondary",
+              transition: `background-color ${tone}, color ${tone}, border-color ${tone}`,
+              ".wt-step:hover &": {
+                borderColor: "var(--pg-agent)",
+                color: active ? "var(--pg-surface)" : "var(--pg-agent)",
+              },
+              "@media (prefers-reduced-motion: reduce)": { transition: "none" },
             }}
           >
-            <PathLabel path={step.file} />
-            <DriftChip drift={step.drift} headLines={step.headLines} at={walk.at} />
+            {n}
           </Box>
-          {shown && step.lines && (
-            <CodeLines
-              step={step}
-              shown={shown}
-              tokens={tokens.get(step.file) ?? null}
-              range={[step.lines[0] - 2, step.lines[1] + 2]}
-              hot={hot}
-              onHot={onHot}
-            />
-          )}
+          <Typography
+            sx={{
+              fontSize: 11.5,
+              lineHeight: "16px",
+              color: active ? "var(--pg-agent)" : "text.secondary",
+              fontWeight: 500,
+              mb: 0.25,
+              transition: `color ${tone}`,
+            }}
+          >
+            {kindLabel(step)}
+            {step.kind === "code" && step.file && ` · ${step.file.slice(step.file.lastIndexOf("/") + 1)}`}
+          </Typography>
+          <Typography component="h3" sx={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.35 }}>
+            {step.title}
+          </Typography>
         </Box>
-      )}
-      {notebook && (step.kind === "call" || step.kind === "output") && (
-        <Box sx={{ mt: 1 }}>
-          <CallView step={step} agent={agent} />
+        <Box className="wt-step-text" sx={{ fontSize: 14, lineHeight: 1.6, mt: 0.5, "& p": { my: 0.5 } }}>
+          <Markdown text={linkSteps(step.body, walk.steps)} />
         </Box>
-      )}
-      {notebook && step.kind === "image" && (
-        <Box sx={{ mt: 1 }}>
-          <ImageView step={step} src={step.image ? (assets.get(step.image.asset) ?? null) : null} />
-        </Box>
-      )}
-      {notebook && step.kind === "html" && (
-        <Box sx={{ mt: 1 }}>
-          <HtmlView step={step} />
-        </Box>
-      )}
-      {notebook && step.kind === "recap" && (walk.actors ?? []).length > 1 && (
-        <Box sx={{ mt: 1, overflowX: "auto" }}>
-          <RouteView walk={walk} onGo={onGo} />
-        </Box>
-      )}
 
-      {(step.callouts ?? []).length > 0 && (
-        <Box
-          component="ol"
-          className="wt-step-text"
-          data-testid="walkthrough-callouts"
-          sx={{ listStyle: "none", p: 0, m: 0, mt: 1, display: "flex", flexDirection: "column", gap: 0.5 }}
-        >
-          {(step.callouts ?? []).map((c, i) => (
+        {notebook && step.kind === "code" && step.file && (
+          <Box sx={{ mt: 1, border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
             <Box
-              component="li"
-              key={c.line}
-              data-testid="walkthrough-callout"
-              onMouseEnter={() => onHot(c.line)}
-              onMouseLeave={() => onHot(null)}
               sx={{
                 display: "flex",
+                alignItems: "center",
                 gap: 1,
-                alignItems: "baseline",
-                fontSize: 13,
-                px: 0.75,
-                py: 0.25,
-                borderRadius: 1,
-                bgcolor: hot === c.line ? "var(--pg-agent-bg)" : "transparent",
-                transition: `background-color ${tone}`,
+                px: 1.25,
+                py: 0.5,
+                borderBottom: 1,
+                borderColor: "divider",
+                flexWrap: "wrap",
               }}
             >
-              <Box component="span" sx={bubbleSx}>
-                {i + 1}
-              </Box>
-              <Box component="span" sx={{ minWidth: 0 }}>
-                <Box
-                  component="span"
-                  sx={{ color: "text.secondary", fontFamily: "var(--pg-font-mono)", fontSize: 11.5, mr: 0.75 }}
-                >
-                  line {c.line}
-                </Box>
-                {c.body}
-              </Box>
+              <PathLabel path={step.file} />
+              <DriftChip drift={step.drift} headLines={step.headLines} at={walk.at} />
             </Box>
-          ))}
-        </Box>
-      )}
+            {shown && step.lines && (
+              <CodeLines
+                step={step}
+                shown={shown}
+                tokens={tokens.get(step.file) ?? null}
+                range={[step.lines[0] - 2, step.lines[1] + 2]}
+                hot={hot}
+                onHot={onHot}
+              />
+            )}
+          </Box>
+        )}
+        {notebook && (step.kind === "call" || step.kind === "output") && (
+          <Box sx={{ mt: 1 }}>
+            <CallView step={step} agent={agent} />
+          </Box>
+        )}
+        {notebook && step.kind === "image" && (
+          <Box sx={{ mt: 1 }}>
+            <ImageView step={step} src={step.image ? (assets.get(step.image.asset) ?? null) : null} />
+          </Box>
+        )}
+        {notebook && step.kind === "html" && (
+          <Box sx={{ mt: 1 }}>
+            <HtmlView step={step} />
+          </Box>
+        )}
+        {notebook && step.kind === "recap" && (walk.actors ?? []).length > 1 && (
+          <Box sx={{ mt: 1, overflowX: "auto" }}>
+            <RouteView walk={walk} onGo={onGo} />
+          </Box>
+        )}
 
-      <StepQuestions questions={questions} steps={walk.steps} agent={agent} />
-      {onAsk && <StepAsk agent={agent} active={active} asking={asking} onAsk={onAsk} onAskOpen={onAskOpen} />}
-    </Box>
-  )
-})
+        {(step.callouts ?? []).length > 0 && (
+          <Box
+            component="ol"
+            className="wt-step-text"
+            data-testid="walkthrough-callouts"
+            sx={{ listStyle: "none", p: 0, m: 0, mt: 1, display: "flex", flexDirection: "column", gap: 0.5 }}
+          >
+            {(step.callouts ?? []).map((c, i) => (
+              <Box
+                component="li"
+                key={c.line}
+                data-testid="walkthrough-callout"
+                onMouseEnter={() => onHot(c.line)}
+                onMouseLeave={() => onHot(null)}
+                sx={{
+                  display: "flex",
+                  gap: 1,
+                  alignItems: "baseline",
+                  fontSize: 13,
+                  px: 0.75,
+                  py: 0.25,
+                  borderRadius: 1,
+                  bgcolor: hot === c.line ? "var(--pg-agent-bg)" : "transparent",
+                  transition: `background-color ${tone}`,
+                }}
+              >
+                <Box component="span" sx={bubbleSx}>
+                  {i + 1}
+                </Box>
+                <Box component="span" sx={{ minWidth: 0 }}>
+                  <Box
+                    component="span"
+                    sx={{ color: "text.secondary", fontFamily: "var(--pg-font-mono)", fontSize: 11.5, mr: 0.75 }}
+                  >
+                    line {c.line}
+                  </Box>
+                  {c.body}
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        )}
+
+        <StepQuestions questions={questions} steps={walk.steps} agent={agent} />
+        {onAsk && <StepAsk agent={agent} active={active} asking={asking} onAsk={askHere} onAskOpen={askOpenHere} />}
+      </Box>
+    )
+  }),
+)

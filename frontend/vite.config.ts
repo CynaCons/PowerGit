@@ -7,6 +7,10 @@ const host = process.env.TAURI_DEV_HOST
 export default defineConfig(({ command }) => ({
   plugins: [react()],
   clearScreen: false,
+  // v0.24.0: the syntax tokenizer worker loads its grammars on demand, which
+  // needs an ES module worker (WebKitGTK 2.34+, WebView2); the layout worker
+  // is a module worker already.
+  worker: { format: "es" },
   define: {
     // Dev server: share frontend/.engine-token with scripts/engine.ps1.
     // Builds: only what VITE_ENGINE_TOKEN says (harnesses that run `vite
