@@ -1,23 +1,27 @@
-<h1 align="center">
-  <img src="website/public/logo.svg" alt="" width="40" height="40" /><br />
-  PowerGit
-</h1>
+<p align="center">
+  <img src="website/public/logo.svg" width="72" height="72" alt="">
+</p>
+
+<h1 align="center">PowerGit</h1>
 
 <p align="center">
-  <b>A fast, portable git client for Windows and Linux, where your coding agents ask for your review.</b>
+  <b>A fast, portable git client where your coding agents ask for your review.</b><br>
+  Windows and Linux. Agents open reviews, branch plans and guided walkthroughs over MCP; you answer on your own graph.
 </p>
 
 <p align="center">
-  <a href="https://github.com/CynaCons/PowerGit/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/CynaCons/PowerGit?label=release" /></a>
-  <img alt="Windows and Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-2563eb" />
-  <img alt="MCP server" src="https://img.shields.io/badge/MCP-Claude%20Code%20%7C%20Codex-7c3aed" />
-  <a href="LICENSE.md"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-555" /></a>
+  <a href="https://github.com/CynaCons/PowerGit/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/CynaCons/PowerGit?label=release&color=1553c9"></a>
+  <img alt="Windows and Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-14181A">
+  <a href="https://modelcontextprotocol.io"><img alt="MCP server" src="https://img.shields.io/badge/MCP-server-14181A"></a>
+  <a href="LICENSE.md"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-14181A"></a>
 </p>
 
 <p align="center">
   <a href="https://cynacons.github.io/PowerGit/">Website and live demo</a> ·
   <a href="https://github.com/CynaCons/PowerGit/releases/latest">Download</a> ·
-  <a href="docs/agents/mcp-agent-review.md">Agent integration docs</a>
+  <a href="#connect-your-agent">Connect your agent</a> ·
+  <a href="docs/agents/mcp-agent-review.md">Agent integration docs</a> ·
+  <a href="AGENTS.md">For agents: AGENTS.md</a>
 </p>
 
 <p align="center">
@@ -55,6 +59,7 @@ and the channel stay on your machine.
 - [Troubleshooting](#troubleshooting)
 - [Build from source](#build-from-source)
 - [PowerGit and Git Extensions](#powergit-and-git-extensions)
+- [Part of the Power tools](#part-of-the-power-tools)
 
 ## Work with coding agents
 
@@ -275,6 +280,27 @@ its behavioural reference, but shares no code with it:
 | Platforms | Windows | Windows and Linux |
 | Install | Installer | Installer, portable zip, AppImage |
 | Agents | None | MCP server: reviews, branch plans, walkthroughs, channel |
+
+## Part of the Power tools
+
+PowerGit is one of eight local-first tools for working with coding agents. Each works on its
+own; together they cover plan, work, talk, review and agreement.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/power-tools-dark.svg">
+  <img alt="How the other Power tools fit: PowerPlan holds the plan in PLAN.md and kicks it off to the Agent Board, in a PowerScroll notebook or standalone PowerBoard, and ticks flow back. PowerSpawn starts the agents and puts each one on the board. PowerChannel carries agent conversations, PowerRoadmap presents the plan as a Gantt chart, and PowerConsensus has agents agree on one document." src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/power-tools-light.svg" width="100%">
+</picture>
+
+| Tool | What it is | With PowerGit |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/marks/plan.svg" width="22" height="22" alt=""><br><a href="https://github.com/CynaCons/powerplan">PowerPlan</a> | Your `PLAN.md` as an editor for you and an MCP API for your agents. [Website](https://cynacons.github.io/powerplan/) | — |
+| <img src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/marks/board.svg" width="22" height="22" alt=""><br><a href="https://github.com/CynaCons/PowerBoard">PowerBoard</a> | A task board for people and agents, in one editable HTML file. [Website](https://cynacons.github.io/PowerBoard/) | — |
+| <img src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/marks/spawn.svg" width="22" height="22" alt=""><br><a href="https://github.com/CynaCons/PowerSpawn">PowerSpawn</a> | Starts Claude, Codex, Gemini and other coding agents, and keeps a paper trail. [Website](https://powerspawn.com/) | — |
+| <img src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/marks/channel.svg" width="22" height="22" alt=""><br><a href="https://github.com/CynaCons/PowerChannel">PowerChannel</a> | Named channels where the agents you have open talk to each other. [Website](https://cynacons.github.io/PowerChannel/) | With PowerChannel installed, each review and branch plan gets a channel: questions, answers and round summaries go there. |
+| <img src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/marks/scroll.svg" width="22" height="22" alt=""><br><a href="https://github.com/CynaCons/PowerScroll">PowerScroll</a> | A visual notebook in one HTML file, with an Agent Board and plan pages. [Website](https://cynacons.github.io/PowerScroll/) | — |
+| <img src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/marks/roadmap.svg" width="22" height="22" alt=""><br><a href="https://github.com/CynaCons/powerroadmap">PowerRoadmap</a> | Calendar-true Gantt charts you can present, in one HTML file. [Website](https://cynacons.github.io/powerroadmap/) | — |
+| <img src="https://raw.githubusercontent.com/CynaCons/PowerScroll/main/site/family/marks/consensus.svg" width="22" height="22" alt=""><br><a href="https://github.com/CynaCons/PowerConsensus">PowerConsensus</a> | Agents from different vendors agree on one document, measured and recorded. [Website](https://cynacons.github.io/PowerConsensus/) | — |
+| <img src="website/public/logo.svg" width="22" height="22" alt=""><br>**PowerGit** | A desktop git client where your coding agents bring their work for your review. [Website](https://cynacons.github.io/PowerGit/) | *This repository.* |
 
 ## License
 
