@@ -4,6 +4,14 @@
 
 **Home:** [github.com/CynaCons/PowerGit](https://github.com/CynaCons/PowerGit), a GPL-3.0 fork of [Git Extensions](https://github.com/gitextensions/gitextensions).
 
+> **Read this as the original product brief (2026-08-20), not today's state.**
+> Since then the product changed in three ways the text below predates: the
+> engine is a new `net10.0` host around the git CLI that shares no code with
+> Git Extensions; releases are Windows and Linux only (no macOS build); and
+> PowerGit added an MCP server for coding agents (agent reviews, branch plans,
+> guided walkthroughs, PowerChannel). The [README](README.md) describes the
+> product as it is; requirements are in [docs/srs/](docs/srs/).
+
 Status: PRD 2026-08-20 — see [PLAN.md](PLAN.md) for the build plan. Requirements live in [docs/srs/](docs/srs/).
 
 ---
