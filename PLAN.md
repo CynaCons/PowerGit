@@ -1254,13 +1254,26 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Release v0.23.1. [agent: claude]
 - [ ] Owner ticks: agents show pictures and pages in a walkthrough. [agent: claude]
 
-### v0.23.2 — Walkthroughs: click the steps, smoother reading (current) (ACTIVE)
+### v0.23.2 — Walkthroughs: click the steps, smoother reading
 **Goal:** Owner (2026-12-14): "I would prefer to click on the steps on the left ... The scrolling should feel ... better, maybe better animation for the transitioning".
 - [x] Steps on the left navigate; the top becomes a read-only progress line. [agent: claude]
 - [x] Gliding scroll with hysteresis; stage crossfades; highlight moves within a file. [agent: claude]
 - [x] Gate: engine suite, unit, lint, walkthrough + shell e2e, light and dark look. [agent: claude]
 - [x] Release v0.23.2. [agent: claude]
 - [ ] Owner ticks: walkthroughs read smoothly and steps are clicked on the left. [agent: claude]
+
+## v0.24 — Faster, quieter, sturdier
+
+### v0.24.0 — Fast walkthroughs and reviews, visual lift, robust engine (current) (ACTIVE)
+**Goal:** Owner (2026-12-15): "For performance I mostly struggle with the walkthrough and reviews. Go ahead and release. Try to add robustness to the engines".
+- [x] Walkthrough + review: plain memoised rows, Shiki in a worker; step stalls 100-200 ms to under 80 ms. [agent: claude]
+- [x] Engine: JSON errors for every failure, damaged review files answer 409, atomic writes with backup, shared write gate. [agent: claude]
+- [x] Shell: health monitor restarts a hung engine; Retry restarts a failed one. [agent: claude]
+- [x] Commit tab header (subject, author, copy SHA, trailers, parents); diff hides git plumbing lines. [agent: claude]
+- [x] Grid: repeated authors muted, relative dates (setting), lazy screens, neighbour prefetch. [agent: claude]
+- [x] Gate: engine suite, unit, lint, touched e2e, light and dark look. [agent: claude]
+- [x] Release v0.24.0. [agent: claude]
+- [ ] Owner ticks: walkthroughs and reviews feel fast. [agent: claude]
 
 ## Backlog
 - Drop leftover 2021 origin branches
