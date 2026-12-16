@@ -1264,7 +1264,7 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 
 ## v0.24 — Faster, quieter, sturdier
 
-### v0.24.0 — Fast walkthroughs and reviews, visual lift, robust engine (current) (ACTIVE)
+### v0.24.0 — Fast walkthroughs and reviews, visual lift, robust engine
 **Goal:** Owner (2026-12-15): "For performance I mostly struggle with the walkthrough and reviews. Go ahead and release. Try to add robustness to the engines".
 - [x] Walkthrough + review: plain memoised rows, Shiki in a worker; step stalls 100-200 ms to under 80 ms. [agent: claude]
 - [x] Engine: JSON errors for every failure, damaged review files answer 409, atomic writes with backup, shared write gate. [agent: claude]
@@ -1274,6 +1274,14 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Gate: engine suite, unit, lint, touched e2e, light and dark look. [agent: claude]
 - [x] Release v0.24.0. [agent: claude]
 - [ ] Owner ticks: walkthroughs and reviews feel fast. [agent: claude]
+
+### v0.24.1 — Resizable branch tree, stronger light-mode contrast (current) (ACTIVE)
+**Goal:** Owner (2026-12-15): "left side panel is not resizable in the tree view. Also I think contrast in light mode should be improved".
+- [x] Branch tree card resizes from its right edge; double-click resets; width remembered. [agent: claude]
+- [x] Light tokens: deeper desk, darker hairlines, meta/disabled text, chips, file letters and gutter at AA. [agent: claude]
+- [x] Gate: unit (light contrast floors), lint, shell/desk/split/diff/walkthrough e2e, light look. [agent: claude]
+- [x] Release v0.24.1. [agent: claude]
+- [ ] Owner ticks: the tree panel resizes and light mode reads clearly. [agent: claude]
 
 ## Backlog
 - Drop leftover 2021 origin branches

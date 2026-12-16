@@ -42,3 +42,32 @@ test("dragging the bottom split handle resizes the file column and persists the 
     .poll(async () => Math.abs((await page.getByTestId("file-list").boundingBox())!.width - after.width))
     .toBeLessThan(2)
 })
+
+// v0.24.1, owner: "left side panel is not resizable in the tree view".
+test("the branch tree panel resizes from its right edge and remembers the width", async ({ page }) => {
+  await page.goto("/")
+  await expect(page.getByTestId("grid-row").first()).toBeVisible()
+  const panel = page.getByTestId("left-panel")
+  const handle = page.getByTestId("left-panel-handle")
+  await expect(handle).toBeAttached()
+  const before = (await panel.boundingBox())!
+  const box = (await handle.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 120, y, { steps: 10 })
+  await page.mouse.up()
+  const after = (await panel.boundingBox())!
+  expect(after.width - before.width).toBeGreaterThan(100)
+  expect(after.width - before.width).toBeLessThan(140)
+
+  await page.reload()
+  await expect(page.getByTestId("grid-row").first()).toBeVisible()
+  await expect
+    .poll(async () => Math.abs((await page.getByTestId("left-panel").boundingBox())!.width - after.width))
+    .toBeLessThan(2)
+  // Double-click puts it back.
+  await page.getByTestId("left-panel-handle").dblclick()
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(Math.round(before.width))
+})

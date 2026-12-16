@@ -31,7 +31,7 @@ const THEME = "pg-light-plus"
 const DARK_THEME = "pg-dark-plus"
 
 export const COMMENT_INK = {
-  light: { text: "#6b7280", mark: "#a3a9b3", tag: "#8250df", heading: "#1553c9", plain: "#1f2328" },
+  light: { text: "#57606a", mark: "#8c939d", tag: "#8250df", heading: "#1553c9", plain: "#1f2328" },
   dark: { text: "#8b949e", mark: "#6e7681", tag: "#d2a8ff", heading: "#79a6ff", plain: "#d6dbe1" },
 } as const
 

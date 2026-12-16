@@ -21,6 +21,22 @@ function contrast(foreground: string, background: string) {
 }
 
 describe("semantic visual tokens", () => {
+  // v0.24.1, owner: light mode needed more contrast. Every light text token,
+  // ref chip, file letter and the diff gutter at AA on its own background;
+  // cards stand off the desk and hairlines show.
+  test("light text, chips and hairlines meet the v0.24.1 floors", () => {
+    for (const fg of [light.text, light.textSecondary, light.textMeta, light.textDisabled])
+      for (const bg of [light.surface, light.surfaceSunken, light.surfaceAlt])
+        expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
+    for (const chip of Object.values(light.ref)) expect(contrast(chip.fg, chip.bg)).toBeGreaterThanOrEqual(4.5)
+    for (const [k, c] of Object.entries(light.fileStatus))
+      if (k !== "A" && k !== "D") expect(contrast(c, light.surface)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(light.diff.gutter, light.surface)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(light.diff.hunk, light.surface)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(light.surfaceAlt, light.surface)).toBeGreaterThanOrEqual(1.35)
+    expect(contrast(light.borderStrong, light.surface)).toBeGreaterThanOrEqual(2.3)
+  })
+
   test.each([
     ["light", light],
     ["dark", dark],
