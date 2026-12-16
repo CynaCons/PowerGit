@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 // The landing page (2026-10-25, owner: "a very good github documentation and
 // landing page, showcasing all the features and the agent integration").
@@ -149,9 +149,27 @@ function Shot({ file, alt, wide }: { file: string; alt: string; wide?: boolean }
   )
 }
 
+// The Power tools family bar and family section come from the shared
+// public/family/power.js, the same script every Power tools site runs. It looks
+// for its hosts once, when it loads, so load it after they are on the page.
+function usePowerToolsFamily() {
+  useEffect(() => {
+    const id = "power-tools-family"
+    if (document.getElementById(id)) return
+    const s = document.createElement("script")
+    s.id = id
+    s.src = `${import.meta.env.BASE_URL}family/power.js`
+    document.body.appendChild(s)
+  }, [])
+}
+
 export default function App() {
+  usePowerToolsFamily()
   return (
     <>
+      <div className="pt-embed">
+        <div data-pt-familybar />
+      </div>
       <header className="topbar">
         <div className="wrap topbar-inner">
           <a className="brand" href="#top">
@@ -420,6 +438,10 @@ export default function App() {
           </div>
         </section>
       </main>
+
+      <div className="pt-embed">
+        <div data-pt-family={`${import.meta.env.BASE_URL}family/`} />
+      </div>
 
       <footer>
         <div className="wrap footer-inner">
