@@ -11,6 +11,11 @@ code: the engine is a small C# `net10.0` host around the git CLI
 reimplementation of GE's `RevisionGraph` verified by golden fixtures
 (`tools/ge-parity/`). Read [PRD.md](PRD.md) before inventing product behaviour.
 
+**UI work: read the [Power tools app template](https://github.com/CynaCons/PowerScroll/blob/main/docs/APP.md) first.** It is the one
+shared spec for every Power tools app (shipping form, update flow, header and
+logo, Settings, toolbars, panels, theme, agent bridge, MCP parity) and lists
+where this app still differs. Update its lines for this app when you change them.
+
 ## Project shape
 
 ```
