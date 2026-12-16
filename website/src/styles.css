@@ -100,9 +100,9 @@ h3 { font-size: 18px; font-weight: 650; margin-bottom: 6px; }
 .topbar-inner { display: flex; align-items: center; height: 60px; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 750; font-size: 18px; color: var(--ink); text-decoration: none; }
 .brand:hover { color: var(--ink); }
-nav { margin-left: auto; display: flex; gap: 22px; align-items: center; }
-nav a { color: var(--muted); text-decoration: none; font-size: 15px; }
-nav a:hover { color: var(--ink); }
+.topbar nav { margin-left: auto; display: flex; gap: 22px; align-items: center; }
+.topbar nav a { color: var(--muted); text-decoration: none; font-size: 15px; }
+.topbar nav a:hover { color: var(--ink); }
 .nav-cta { background: var(--blue); color: #fff !important; padding: 7px 15px; border-radius: 8px; font-weight: 600; }
 .nav-cta:hover { background: var(--blue-ink); }
 
@@ -268,7 +268,7 @@ footer a { color: var(--muted); }
   .commit h2::before, .hero .ref-chips::before { display: none; }
   .hero-shot { margin: 36px 16px 0; }
   .wrap { padding: 0 16px; }
-  nav a:not(.nav-cta) { display: none; }
+  .topbar nav a:not(.nav-cta) { display: none; }
   section { padding: 52px 0; }
   .steps, .git-list, .shots, .downloads { grid-template-columns: 1fr; }
   .tools td:first-child { white-space: normal; }
