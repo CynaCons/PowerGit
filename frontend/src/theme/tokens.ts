@@ -124,20 +124,24 @@ export type Tokens = {
 
 // Light is the pre-v0.13.13 look, value for value: every literal below was
 // lifted from app.css, tokens.css, theme.ts or a component sx.
+// v0.24.1, owner: "contrast in light mode should be improved". Darker meta,
+// disabled and secondary text, hairlines and card edges that show against a
+// deeper desk, and ref chips, file letters and the diff gutter at AA (4.5:1)
+// or better on their own backgrounds. tokens.test.ts holds the light floors.
 export const light: Tokens = {
   surface: "#ffffff",
-  surfaceAlt: "#e3e7ee",
+  surfaceAlt: "#cbd2dc",
   surfaceSunken: "#f6f8fb",
   well: "#e8ecf1",
   codeBg: "#f8fafc",
   noticeBg: "#fffbeb",
   text: "#101827",
-  textSecondary: "#334155",
-  textMeta: "#5b6778",
-  textDisabled: "#64748b",
-  border: "#d6dce5",
-  borderSoft: "#e6eaf0",
-  borderStrong: "#bcc5d1",
+  textSecondary: "#273445",
+  textMeta: "#4b5563",
+  textDisabled: "#4a5568",
+  border: "#b3bcc9",
+  borderSoft: "#d9dee6",
+  borderStrong: "#9aa5b4",
   primary: "#1553c9",
   primaryDark: "#0f3f9c",
   onPrimary: "#ffffff",
@@ -147,25 +151,25 @@ export const light: Tokens = {
   selectionBorder: "#2563eb",
   hover: "rgba(37, 99, 235, 0.08)",
   focusRing: "#2563eb",
-  cardShadow: "0 1px 2px rgba(16, 24, 39, 0.07)",
+  cardShadow: "0 1px 3px rgba(16, 24, 39, 0.12)",
   ref: {
-    local: { bg: "#eff6ff", fg: "#2563eb" },
-    remote: { bg: "#ecfdf5", fg: "#059669" },
-    head: { bg: "#fef2f2", fg: "#dc2626" },
-    stash: { bg: "#fef9c3", fg: "#a16207" },
+    local: { bg: "#eff6ff", fg: "#1d4ed8" },
+    remote: { bg: "#ecfdf5", fg: "#047857" },
+    head: { bg: "#fef2f2", fg: "#b91c1c" },
+    stash: { bg: "#fef9c3", fg: "#854d0e" },
     tag: { bg: "#f5f3ff", fg: "#6d28d9" },
-    extra: { bg: "#f3f4f6", fg: "#6b7280" },
+    extra: { bg: "#eef0f3", fg: "#4b5563" },
   },
   // Git Extensions git-coloring palette: AppColorDefaults.cs /
   // DiffHighlightService.cs (color.diff.old=red, new=green).
   diff: {
     added: "#189100",
     removed: "#d3000B",
-    hunk: "#00a89a",
+    hunk: "#00786e",
     meta: "#404040",
     context: "#000000",
-    gutter: "#8a8a8a",
-    gutterBorder: "#e0e0e0",
+    gutter: "#6b6b6b",
+    gutterBorder: "#cfd5dd",
     addedBg: "rgba(24, 145, 0, 0.06)",
     removedBg: "rgba(211, 0, 11, 0.05)",
     addedBar: "#2da44e",
@@ -175,12 +179,12 @@ export const light: Tokens = {
   },
   fileStatus: {
     A: "#189100",
-    M: "#946cd4",
+    M: "#7c4fc4",
     D: "#d3000B",
-    R: "#00a89a",
-    U: "#e6a700",
+    R: "#00786e",
+    U: "#a16207",
     C: "#c2410c",
-    other: "#737373",
+    other: "#5c5c5c",
   },
   // MUI's own defaults, spelled out so dark can override them.
   status: { ok: "#2e7d32", warn: "#ed6c02", error: "#d32f2f" },
@@ -196,7 +200,7 @@ export const light: Tokens = {
   },
   // The prototype's light ambers (docs/prototypes/review-mode.html).
   review: {
-    todo: "#b7791f",
+    todo: "#9a6412",
     todoBg: "rgba(183, 121, 31, 0.10)",
     todoStripe: "#d99a2b",
     ok: "#1553c9",

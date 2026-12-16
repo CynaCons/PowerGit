@@ -12,6 +12,8 @@ type Props = {
   getContainerWidth: () => number
   onChange: (width: number) => void
   onCommit: (width: number) => void
+  /** Sits over a card's edge in the desk gap: invisible until hovered or dragged. */
+  quiet?: boolean
 }
 
 // Thin vertical drag handle for resizing a file-list/tree column next to its
@@ -28,6 +30,7 @@ export function SplitHandle({
   getContainerWidth,
   onChange,
   onCommit,
+  quiet = false,
 }: Props) {
   const drag = useRef<{ startX: number; startWidth: number } | null>(null)
   // Mirrors `value` synchronously so release() can commit the latest width
@@ -117,8 +120,9 @@ export function SplitHandle({
         // Belt and braces with the preventDefault above: Chromium does not
         // start a selection from a user-select:none mousedown target.
         userSelect: "none",
-        bgcolor: dragging ? "primary.dark" : "divider",
+        bgcolor: dragging ? "primary.dark" : quiet ? "transparent" : "divider",
         "&:hover": { bgcolor: dragging ? "primary.dark" : "primary.main" },
+        ...(quiet && { position: "absolute", top: 0, bottom: 0, right: -7, width: 8, zIndex: 2, borderRadius: 1 }),
       }}
     />
   )

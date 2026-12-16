@@ -6,6 +6,7 @@ import type { RefItem, RefTree } from "../engine"
 import { getGraphRefs, graphRefCounts, setGraphRefs, useGraphRefs } from "../graph/graphRefs"
 import { RefContextMenu, type RefMenuKind } from "./dialogs/RefContextMenu"
 import { checkState, toggleNames } from "./repoTreeChecks"
+import { useLeftPanelWidth } from "./LeftPanelHandle"
 import { RepoTreeHeader } from "./RepoTreeHeader"
 import { ROW_HEIGHT, SECTION_HEIGHT, SectionHeader, TreeRow, type Item } from "./RepoTreeRows"
 import { paneSx } from "../theme/panels"
@@ -356,6 +357,9 @@ function RepoTreeImpl({
     tags,
   ])
 
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const { width: leftWidth, handle } = useLeftPanelWidth(panelRef)
+
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollRef.current,
@@ -371,14 +375,18 @@ function RepoTreeImpl({
   return (
     <Paper
       data-testid="left-panel"
+      ref={panelRef}
       sx={{
         ...paneSx,
-        width: 240,
+        width: `var(--pg-left-width, ${leftWidth}px)`,
+        position: "relative",
+        overflow: "visible",
         flexShrink: 0,
         display: "flex",
         flexDirection: "column",
       }}
     >
+      {handle}
       <RepoTreeHeader
         filter={filter}
         onFilter={setFilter}

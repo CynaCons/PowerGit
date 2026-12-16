@@ -82,7 +82,7 @@ const rowsSx = {
     transition: tone,
     "@media (prefers-reduced-motion: reduce)": { transition: "none" },
   },
-  "& .wt-dim": { opacity: 0.42 },
+  "& .wt-dim": { opacity: 0.5 },
   "& .wt-lit": { borderLeftColor: "var(--pg-grid-sel-border)", bgcolor: "var(--pg-review-ok-bg)" },
   "& .wt-hot": { bgcolor: "var(--pg-agent-bg)", opacity: 1 },
   "& .wt-n": { color: "var(--pg-text-disabled)", textAlign: "right", pr: 1.25, userSelect: "none", fontSize: 11.5 },
