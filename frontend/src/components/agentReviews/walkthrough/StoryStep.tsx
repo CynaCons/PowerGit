@@ -7,6 +7,8 @@ import { Markdown } from "../../Markdown"
 import { CodeLines } from "./CodeLines"
 import { bubbleSx } from "./codeStyle"
 import { PathLabel, DriftChip } from "./CodeStage"
+import { DiffChips, DiffStepView } from "./DiffStepView"
+import { pageSlot } from "./mediaModel"
 import { HtmlView, ImageView } from "./MediaViews"
 import { EASE, TONE_MS } from "./motion"
 import { CallView, RouteView } from "./StageViews"
@@ -38,6 +40,7 @@ function kindLabel(step: WalkthroughStep) {
   if (step.kind === "recap") return "recap"
   if (step.kind === "image") return step.actor ? `${step.actor} · image` : "image"
   if (step.kind === "html") return step.actor ? `${step.actor} · view` : "view"
+  if (step.kind === "diff") return step.actor ? `${step.actor} · diff` : "diff"
   return step.actor ?? "note"
 }
 
@@ -191,6 +194,7 @@ export const StoryStep = memo(
           >
             {kindLabel(step)}
             {step.kind === "code" && step.file && ` · ${step.file.slice(step.file.lastIndexOf("/") + 1)}`}
+            {step.kind === "diff" && step.diff && ` · ${step.diff.file.slice(step.diff.file.lastIndexOf("/") + 1)}`}
           </Typography>
           <Typography component="h3" sx={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.35 }}>
             {step.title}
@@ -241,7 +245,27 @@ export const StoryStep = memo(
         )}
         {notebook && step.kind === "html" && (
           <Box sx={{ mt: 1 }}>
-            <HtmlView step={step} />
+            <HtmlView step={step} src={assets.get(pageSlot(step.id)) ?? null} />
+          </Box>
+        )}
+        {notebook && step.kind === "diff" && step.diff && (
+          <Box sx={{ mt: 1, border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                px: 1.25,
+                py: 0.5,
+                borderBottom: 1,
+                borderColor: "divider",
+                flexWrap: "wrap",
+              }}
+            >
+              <PathLabel path={step.diff.file} />
+              <DiffChips step={step} />
+            </Box>
+            <DiffStepView step={step} />
           </Box>
         )}
         {notebook && step.kind === "recap" && (walk.actors ?? []).length > 1 && (

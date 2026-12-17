@@ -40,7 +40,10 @@ public sealed class EngineAuth(RequestDelegate next, string token)
 
     public async Task InvokeAsync(HttpContext ctx)
     {
-        if (HttpMethods.IsOptions(ctx.Request.Method) || ctx.Request.Path == "/health")
+        // v0.25.0: a walkthrough's HTML page is loaded by a sandboxed frame,
+        // which cannot send the token; the route checks its own page key.
+        if (HttpMethods.IsOptions(ctx.Request.Method) || ctx.Request.Path == "/health"
+            || (HttpMethods.IsGet(ctx.Request.Method) && WalkthroughPages.IsPagePath(ctx.Request.Path.Value)))
         {
             await next(ctx);
             return;

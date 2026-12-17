@@ -1,6 +1,6 @@
 // v0.23.0: guided code walkthroughs, mirroring WalkthroughDtos.cs.
 /** v0.23.0: guided code walkthroughs (GitHost.Walkthroughs.cs, docs/design/walkthroughs.md). */
-export type WalkthroughStepKind = "code" | "call" | "output" | "note" | "recap" | "image" | "html"
+export type WalkthroughStepKind = "code" | "diff" | "call" | "output" | "note" | "recap" | "image" | "html"
 /** v0.23.1: a picture stored by content; fetch it with walkthroughAsset. */
 export type WalkthroughImage = {
   asset: string
@@ -10,8 +10,26 @@ export type WalkthroughImage = {
   file: string | null
   bytes: number
 }
-/** v0.23.1: a static page the agent wrote, shown sandboxed without scripts. */
-export type WalkthroughHtml = { html: string; height: number | null; caption: string | null }
+/**
+ * v0.23.1: a page the agent wrote. v0.25.0: it may run scripts (a canvas); the
+ * engine serves it sandboxed, with no network, and `key` opens its page route.
+ */
+export type WalkthroughHtml = {
+  html: string
+  height: number | null
+  caption: string | null
+  file?: string | null
+  key?: string | null
+}
+/** v0.25.0: git's diff of one file between two commits (from null: to is a root commit). */
+export type WalkthroughDiff = {
+  file: string
+  from: string | null
+  to: string
+  text: string
+  added: number
+  removed: number
+}
 export type WalkthroughCall = {
   request: string | null
   responses: { label: string; body: string }[] | null
@@ -39,6 +57,7 @@ export type WalkthroughStep = {
   headLines?: [number, number] | null
   image?: WalkthroughImage | null
   html?: WalkthroughHtml | null
+  diff?: WalkthroughDiff | null
 }
 export type Walkthrough = {
   at: string

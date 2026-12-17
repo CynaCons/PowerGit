@@ -212,7 +212,7 @@ test.describe("walkthroughs", () => {
   // v0.23.1, owner: "can we also enable agents to embed HTML or images in the
   // walkthrough?" A picture from the repository and a page the agent wrote
   // show on the stage; the page runs without scripts.
-  test("an image step shows its picture and an html step its page, without scripts", async ({ page }) => {
+  test("an image step shows its picture and an html step its page, running its own scripts", async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 1440, height: 900 })
     const dir = makeRepo("pg-walkthrough-media-")
@@ -266,10 +266,115 @@ test.describe("walkthroughs", () => {
       await page.keyboard.press("j")
       await expect(screen).toHaveAttribute("data-staged", "s2")
       const frame = stage.getByTestId("walkthrough-html").locator("iframe")
-      await expect(frame).toHaveAttribute("sandbox", "")
+      // v0.25.0: the page runs its own scripts, in an opaque origin, loaded from the engine's page route.
+      await expect(frame).toHaveAttribute("sandbox", "allow-scripts")
+      await expect(frame).toHaveAttribute("src", /\/walkthroughs\/[^/]+\/pages\/s2\?key=[0-9a-f]{32}&mode=/)
       await expect(page.frameLocator('[data-testid="walkthrough-html"] iframe').locator("#cell")).toHaveText("saved")
-      // The sandbox has no allow-scripts and no same-origin: the page's script never ran.
+      await expect(page.frameLocator('[data-testid="walkthrough-html"] iframe').locator("body")).toHaveAttribute(
+        "data-ran",
+        "yes",
+      )
+      // No same-origin: the app cannot reach into the page, nor the page into the app.
       expect(await frame.evaluate((el: HTMLIFrameElement) => el.contentDocument)).toBeNull()
+    } finally {
+      await removeRepo(dir)
+    }
+  })
+
+  // v0.25.0, owner: "In powergit for walkthrough we should also support normal
+  // diff views on the right side. Any sort of HTML canvas would be good too."
+  // A diff step shows git's diff of one file in the stage's diff view; an HTML
+  // step draws on a canvas with its own script, and cannot reach the network.
+  test("a diff step shows git's diff on the stage, and an html step draws on a live canvas", async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const dir = makeRepo("pg-walkthrough-diff-")
+    mkdirSync(join(dir, "src"), { recursive: true })
+    write(dir, "src/store.ts", STORE)
+    commit(dir, "store")
+    write(
+      dir,
+      "src/store.ts",
+      STORE.replace("  const id = next++\n", '  if (!note) throw new Error("empty note")\n  const id = next++\n'),
+    )
+    commit(dir, "store: refuse an empty note")
+    try {
+      const { id: repoId } = await api<{ id: string }>("/repos/open", {
+        method: "POST",
+        body: JSON.stringify({ path: dir }),
+      })
+      await page.goto(`/?repo=${repoId}`)
+      await expect(page.getByTestId("status-branch")).toHaveText("main", { timeout: 30_000 })
+      await api(`/repos/${repoId}/walkthroughs`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Why an empty note fails",
+          answer: "The store refuses it.",
+          agent: "notes-guide",
+          steps: [
+            {
+              title: "The store now refuses an empty note",
+              body: "The last commit added the guard.",
+              kind: "diff",
+              diff: { file: "src/store.ts" },
+            },
+            {
+              title: "Notes saved per hour",
+              body: "Drawn live.",
+              kind: "html",
+              html: {
+                html:
+                  '<canvas id="c" width="200" height="80"></canvas><script>' +
+                  'const x = document.getElementById("c").getContext("2d"); x.fillStyle = "rgb(255,0,0)"; x.fillRect(0, 0, 200, 80);' +
+                  'document.body.dataset.drawn = "yes";' +
+                  'fetch("https://example.com/").then(() => (document.body.dataset.net = "yes"), () => (document.body.dataset.net = "blocked"))' +
+                  "</script>",
+                caption: "A canvas",
+              },
+            },
+          ],
+        }),
+      })
+      await page.getByTestId("agent-reviews-button").click()
+      await page.getByTestId("agent-review-row").filter({ hasText: "Why an empty note fails" }).click()
+      const screen = page.getByTestId("walkthrough-screen")
+      const stage = page.getByTestId("walkthrough-stage")
+      await expect(stage).toHaveAttribute("data-stage", "diff:s1")
+      await expect(stage).toContainText("store.ts")
+      await expect(stage.getByTestId("walkthrough-diff-range")).toHaveText(/^[0-9a-f]{7} → [0-9a-f]{7}$/)
+      await expect(stage).toContainText("+1 −0")
+      const added = stage.getByTestId("walkthrough-diff").locator(".diff-row-added")
+      await expect(added).toHaveCount(1)
+      await expect(added).toContainText('if (!note) throw new Error("empty note")')
+
+      await page.keyboard.press("j")
+      await expect(screen).toHaveAttribute("data-staged", "s2")
+      const inner = page.frameLocator('[data-testid="walkthrough-html"] iframe')
+      await expect(inner.locator("body")).toHaveAttribute("data-drawn", "yes")
+      await expect(inner.locator("body")).toHaveAttribute("data-net", "blocked")
+      // The canvas really drew: its pixels on the screen are red.
+      const box = await stage.getByTestId("walkthrough-html").locator("iframe").boundingBox()
+      const shot = await page.screenshot({ clip: { x: box!.x + 30, y: box!.y + 30, width: 20, height: 20 } })
+      const red = await page.evaluate(async (b64) => {
+        const img = new Image()
+        img.src = `data:image/png;base64,${b64}`
+        await img.decode()
+        const c = document.createElement("canvas")
+        c.width = img.width
+        c.height = img.height
+        const g = c.getContext("2d")!
+        g.drawImage(img, 0, 0)
+        const [r, gr, bl] = g.getImageData(c.width / 2, c.height / 2, 1, 1).data
+        return r > 200 && gr < 60 && bl < 60
+      }, shot.toString("base64"))
+      expect(red).toBe(true)
+
+      // The notebook shows the diff inline too.
+      await page.setViewportSize({ width: 900, height: 900 })
+      await expect(screen).toHaveAttribute("data-notebook", "true")
+      await expect(
+        page.getByTestId("walkthrough-step").first().getByTestId("walkthrough-diff").locator(".diff-row-added"),
+      ).toHaveCount(1)
     } finally {
       await removeRepo(dir)
     }

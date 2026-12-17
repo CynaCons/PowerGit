@@ -24,7 +24,7 @@ public sealed partial class GitHost
     private const int WalkthroughWindowBytes = 256 * 1024;
     private const int WalkthroughWindowMargin = 200;
     private static readonly Regex WalkthroughStepRef = new(@"\[\[(s[0-9]+)\]\]", RegexOptions.Compiled);
-    private static readonly string[] WalkthroughStepKinds = ["code", "call", "output", "note", "recap", "image", "html"];
+    private static readonly string[] WalkthroughStepKinds = ["code", "call", "output", "note", "recap", "image", "html", "diff"];
 
     /// <summary>Files read at one commit, once each, for one call.</summary>
     private sealed class WalkFiles(GitHost git, string root, string at)
@@ -35,6 +35,34 @@ public sealed partial class GitHost
         public Dictionary<string, byte[]> Assets { get; } = new(StringComparer.Ordinal);
 
         public byte[] Bytes(string path, string who) => git.ReadBlobBytes(root, at, path, who);
+
+        /// <summary>v0.25.0: a revision as a full commit sha; null or empty is the pinned commit.</summary>
+        public string Commit(string? rev, string who)
+        {
+            if (rev is null) return at;
+            if (rev.StartsWith('-')) throw Bad(who, $"{rev} is not a revision");
+            CommandResult r = git.Run(root, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}");
+            string sha = r.StdOut.Trim();
+            return r.ExitCode == 0 && sha.Length >= 40 ? sha : throw Bad(who, $"{rev} is not a commit in this repository");
+        }
+
+        /// <summary>v0.25.0: the first parent of a commit, or null for a root commit.</summary>
+        public string? FirstParent(string sha)
+        {
+            CommandResult r = git.Run(root, "rev-parse", "--verify", "--quiet", sha + "^1");
+            return r.ExitCode == 0 ? r.StdOut.Trim() : null;
+        }
+
+        /// <summary>v0.25.0: git's diff of one file between two commits (from null: everything `to` added).</summary>
+        public string Diff(string? from, string to, string path, int context, string who)
+        {
+            string[] args = from is null
+                ? ["-c", "core.quotepath=false", "show", "--format=", "--no-color", "--no-ext-diff", "--no-textconv", $"-U{context}", to, "--", path]
+                : ["-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", $"-U{context}", from, to, "--", path];
+            CommandResult r = git.Run(root, args);
+            if (r.ExitCode != 0) throw Bad(who, $"git diff failed: {r.StdErr.Trim()}");
+            return r.StdOut;
+        }
 
         public (string[] Lines, string Blob) Get(string path, string who)
         {
@@ -121,14 +149,17 @@ public sealed partial class GitHost
         WalkthroughHtmlDto? html = null;
         if (kind == "image") image = ResolveWalkImage(r.Image ?? throw Bad(who, "an image step needs image: {file | path | data, alt, caption?}"), files, who);
         else if (r.Image is not null) throw Bad(who, "only an image step has image");
-        if (kind == "html") html = ResolveWalkHtml(r.Html ?? throw Bad(who, "an html step needs html: {html, height?, caption?}"), who);
+        if (kind == "html") html = ResolveWalkHtml(r.Html ?? throw Bad(who, "an html step needs html: {html | file | path, height?, caption?}"), files, who);
         else if (r.Html is not null) throw Bad(who, "only an html step has html");
+        WalkthroughDiffDto? diff = null;
+        if (kind == "diff") diff = ResolveWalkDiff(r.Diff ?? throw Bad(who, "a diff step needs diff: {file, from?, to?, context?}"), files, who);
+        else if (r.Diff is not null) throw Bad(who, "only a diff step has diff");
 
         if (kind != "code")
         {
             if (Clean(r.File) is not null || r.Lines is not null || r.Focus is not null || r.Callouts is not null || r.Anchor is not null)
                 throw Bad(who, "only a code step has file, lines, focus, anchor or callouts");
-            return new(id, title, body, kind, actor, edge, null, null, null, null, null, call, AddedFor: addedFor, Image: image, Html: html);
+            return new(id, title, body, kind, actor, edge, null, null, null, null, null, call, AddedFor: addedFor, Image: image, Html: html, Diff: diff);
         }
 
         string path = (Clean(r.File) ?? throw Bad(who, "a code step needs file")).Replace('\\', '/').TrimStart('/');

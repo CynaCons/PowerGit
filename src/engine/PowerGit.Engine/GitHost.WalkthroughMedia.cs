@@ -80,15 +80,64 @@ public sealed partial class GitHost
         return new(name, WalkthroughImageTypes[ext], alt, caption, file, bytes.Length);
     }
 
-    private static WalkthroughHtmlDto ResolveWalkHtml(WalkthroughHtmlDto r, string who)
+    private static WalkthroughHtmlDto ResolveWalkHtml(WalkthroughHtmlDto r, WalkFiles files, string who)
     {
-        string html = r.Html?.Trim() is { Length: > 0 } h ? h : throw Bad(who, "an html step needs html");
+        string? inline = r.Html?.Trim() is { Length: > 0 } h ? h : null;
+        string? file = Clean(r.File)?.Replace('\\', '/').TrimStart('/');
+        string? path = Clean(r.Path);
+        if ((inline is null ? 0 : 1) + (file is null ? 0 : 1) + (path is null ? 0 : 1) != 1)
+            throw Bad(who, "an html step needs exactly one of html (the page), file (in the repository) or path (on this machine)");
+        string html;
+        if (inline is not null) html = inline;
+        else if (file is not null) html = string.Join('\n', files.Get(file, who).Lines);
+        else
+        {
+            if (!System.IO.Path.IsPathFullyQualified(path!)) throw Bad(who, $"html path {path} is not an absolute path");
+            FileInfo info = new(path!);
+            if (!info.Exists) throw Bad(who, $"html path {path} does not exist");
+            if (info.Length > WalkthroughMaxHtmlChars * 4L) throw Bad(who, "the html is over 200,000 characters");
+            html = File.ReadAllText(path!);
+        }
         if (html.Length > WalkthroughMaxHtmlChars) throw Bad(who, "the html is over 200,000 characters");
         int height = r.Height ?? 420;
         if (height is < 80 or > 2000) throw Bad(who, "the html's height must be 80 to 2000 px");
         string? caption = Clean(r.Caption);
         if (caption is { Length: > 2000 }) throw Bad(who, "the html's caption is over 2,000 characters");
-        return new(html, height, caption);
+        return new(html, height, caption, file);
+    }
+
+    private const int WalkthroughMaxDiffLines = 3000;
+
+    /// <summary>
+    ///  v0.25.0: one file's diff, run by PowerGit. Without from, the change the
+    ///  commit `to` (default: the pinned one) made, against its first parent.
+    /// </summary>
+    private static WalkthroughDiffDto ResolveWalkDiff(WalkthroughDiffRequest r, WalkFiles files, string who)
+    {
+        string file = (Clean(r.File) ?? throw Bad(who, "a diff needs file (repository-relative)")).Replace('\\', '/').TrimStart('/');
+        int context = r.Context ?? 3;
+        if (context is < 0 or > 50) throw Bad(who, "the diff's context must be 0 to 50 lines");
+        string to = files.Commit(Clean(r.To), who);
+        string? fromAsked = Clean(r.From);
+        string? from = fromAsked is not null ? files.Commit(fromAsked, who) : files.FirstParent(to);
+        string text = files.Diff(from, to, file, context, who);
+        if (string.IsNullOrWhiteSpace(text))
+            throw Bad(who, $"{file} did not change between {(from is null ? "nothing" : from[..7])} and {to[..7]}");
+        if (text.Contains('\0') || Regex.IsMatch(text, @"^Binary files .* differ$", RegexOptions.Multiline))
+            throw Bad(who, $"{file} is a binary file; show it with an image step");
+        string[] lines = SplitLines(text);
+        if (lines.Length > WalkthroughMaxDiffLines)
+            throw Bad(who, $"the diff of {file} is {lines.Length} lines; a step shows at most {WalkthroughMaxDiffLines} (lower context or pick a smaller range)");
+        int added = 0, removed = 0;
+        bool hunk = false;
+        foreach (string l in lines)
+        {
+            if (l.StartsWith("@@", StringComparison.Ordinal)) { hunk = true; continue; }
+            if (!hunk) continue;
+            if (l.StartsWith('+')) added++;
+            else if (l.StartsWith('-')) removed++;
+        }
+        return new(file, from, to, string.Join('\n', lines), added, removed);
     }
 
     /// <summary>A repository file's bytes at a commit (git cat-file without text decoding).</summary>

@@ -85,6 +85,34 @@ HTML or images in the walkthrough?" Two step kinds:
   document carries its own CSP with no network; the app's CSP blocks inline
   scripts as well. It fills the stage; in the notebook it takes its height.
 
+## Diffs and live HTML canvases (v0.25.0)
+
+Owner, 2026-12-17: "In powergit for walkthrough we should also support
+normal diff views on the right side. Any sort of HTML canvas would be good
+too."
+
+- `diff`: one file's diff between two commits, run by PowerGit
+  (`diff {file, from?, to?, context?}`). `to` defaults to the pinned commit,
+  `from` to its first parent (a root commit diffs against nothing). The text
+  git printed is stored in the step with both full shas and the +/− counts,
+  so it survives a rebase. Unchanged files, binaries, bad revisions and
+  diffs over 3000 lines refuse the call. The stage shows it in the Diff
+  tab's own view (hunk bands, line numbers, syntax colour) under a header
+  with the path, `from → to` and `+N −M`; the notebook shows it inline.
+- `html` pages may now run their own inline scripts (a `<canvas>`, an
+  animation, a chart), and may come from `file` (the repository at the
+  pinned commit) or `path` (this machine) instead of `html`. The app's CSP
+  would block an inline script in a srcdoc frame, so the engine serves the
+  page itself at `GET /repos/{repo}/walkthroughs/{sid}/pages/{step}`, under a
+  CSP of `default-src 'none'` plus inline scripts and `sandbox allow-scripts`
+  (an opaque origin: no access to the app, the engine or its storage, no
+  network). A frame cannot send the engine token and must never see it, so
+  the route takes `key`: an HMAC of session, step and page under the token,
+  added to each html step when the session is read. The iframe is
+  `sandbox="allow-scripts"`; Tauri's CSP allows frames from
+  `http://127.0.0.1:*`. Without a key (no engine) the reader falls back to a
+  srcdoc frame with the same sandbox.
+
 ## Limits
 
 Lines ≤ 400 per step, focus ranges ≤ 8, callouts ≤ 12, title ≤ 200 chars,

@@ -33,15 +33,33 @@ public sealed record WalkthroughImageRequest(string? File, string? Path, string?
 /// <summary>v0.23.1: a stored picture: Asset is its content-addressed file name under .powergit/agent-reviews/assets.</summary>
 public sealed record WalkthroughImageDto(string Asset, string Type, string Alt, string? Caption, string? File, long Bytes);
 
-/// <summary>v0.23.1: an HTML step's page, shown in a sandbox without scripts. Height is its height in the notebook, in px.</summary>
-public sealed record WalkthroughHtmlDto(string? Html, int? Height, string? Caption);
+/// <summary>
+///  v0.23.1: an HTML step's page. Height is its height in the notebook, in px.
+///  v0.25.0: the page may run scripts (a canvas, an animation, a chart): the
+///  engine serves it from its own route in a sandbox with an opaque origin and
+///  no network. File (a repository file at the pinned commit) or Path (a file
+///  on this machine) may replace Html when the agent sends it; Html is always
+///  what is stored. Key is added on read: the page route's capability.
+/// </summary>
+public sealed record WalkthroughHtmlDto(string? Html, int? Height, string? Caption, string? File = null, string? Path = null, string? Key = null);
+
+/// <summary>
+///  v0.25.0, owner 2026-12-17: "for walkthrough we should also support normal
+///  diff views on the right side." A diff step asks for one file's diff between
+///  two commits (default: the pinned commit against its first parent); PowerGit
+///  runs git diff itself, so the agent cannot invent a change.
+/// </summary>
+public sealed record WalkthroughDiffRequest(string? File, string? From, string? To, int? Context);
+
+/// <summary>v0.25.0: a stored diff: what git printed, between two full shas (From null: To is a root commit), kept so it survives a rebase.</summary>
+public sealed record WalkthroughDiffDto(string File, string? From, string To, string Text, int Added, int Removed);
 
 /// <summary>A step as the agent sends it. Lines is [start, end], 1-based and inclusive.</summary>
 public sealed record WalkthroughStepRequest(
     string? Title, string? Body, string? Kind, string? Actor, WalkthroughEdgeDto? Edge,
     string? File, int[]? Lines, int[][]? Focus, string? Anchor,
     IReadOnlyList<WalkthroughCalloutDto>? Callouts, WalkthroughCallDto? Call,
-    WalkthroughImageRequest? Image = null, WalkthroughHtmlDto? Html = null);
+    WalkthroughImageRequest? Image = null, WalkthroughHtmlDto? Html = null, WalkthroughDiffRequest? Diff = null);
 
 /// <summary>
 ///  A stored step. Id is stable (s1, s2 …, never reused); display numbers are
@@ -55,7 +73,7 @@ public sealed record WalkthroughStepDto(
     IReadOnlyList<WalkthroughCalloutDto>? Callouts, WalkthroughCallDto? Call,
     string? Blob = null, string? FocusText = null, string? AddedFor = null,
     string? Drift = null, int[]? HeadLines = null,
-    WalkthroughImageDto? Image = null, WalkthroughHtmlDto? Html = null);
+    WalkthroughImageDto? Image = null, WalkthroughHtmlDto? Html = null, WalkthroughDiffDto? Diff = null);
 
 /// <summary>
 ///  The walkthrough of a session's round 1. At is the full commit sha the code

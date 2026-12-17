@@ -6,6 +6,8 @@ import type { Token } from "../../../highlight"
 import { paneSx } from "../../../theme/panels"
 import { Chip } from "../reviewChips"
 import { CodeLines } from "./CodeLines"
+import { DiffChips, DiffStepView } from "./DiffStepView"
+import { pageSlot } from "./mediaModel"
 import { HtmlView, ImageView } from "./MediaViews"
 import { EASE, FADE_MS, glide, reducedMotion } from "./motion"
 import { CallView, RouteView } from "./StageViews"
@@ -254,6 +256,11 @@ export function CodeStage({
             )}
             <DriftChip drift={step.drift} headLines={step.headLines} at={walk.at} />
           </>
+        ) : step.kind === "diff" && step.diff ? (
+          <>
+            <PathLabel path={step.diff.file} />
+            <DiffChips step={step} />
+          </>
         ) : (
           <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
             {step.kind === "call"
@@ -279,6 +286,8 @@ export function CodeStage({
               onHot={onHot}
               scroll
             />
+          ) : step.kind === "diff" ? (
+            <DiffStepView step={step} fill />
           ) : step.kind === "call" || step.kind === "output" ? (
             <Box sx={{ position: "absolute", inset: 0, overflow: "auto", p: 2, bgcolor: "var(--pg-code-bg)" }}>
               <CallView key={step.id} step={step} agent={agent} />
@@ -288,7 +297,7 @@ export function CodeStage({
               {step.kind === "image" ? (
                 <ImageView step={step} src={step.image ? (assets.get(step.image.asset) ?? null) : null} fill />
               ) : (
-                <HtmlView step={step} fill />
+                <HtmlView step={step} src={assets.get(pageSlot(step.id)) ?? null} fill />
               )}
             </Box>
           ) : (

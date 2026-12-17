@@ -3,6 +3,7 @@ import Box from "@mui/material/Box"
 import Button from "@mui/material/Button"
 import IconButton from "@mui/material/IconButton"
 import Typography from "@mui/material/Typography"
+import { useTheme } from "@mui/material/styles"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { describeThrown, type AgentReview, type AgentReviewThread, type EngineClient } from "../../../engine"
 import { askWalkthrough, setWalkthroughPosition } from "../../../engine/agentReviews"
@@ -16,6 +17,7 @@ import { CodeStage } from "./CodeStage"
 import { RouteProgress } from "./RouteProgress"
 import { StoryStep } from "./StoryStep"
 import { useWalkthroughAssets } from "./useWalkthroughAssets"
+import { pageSlot, pageUrl } from "./mediaModel"
 import { useStoryScroll } from "./useStoryScroll"
 import { useWalkthroughFiles } from "./useWalkthroughFiles"
 import {
@@ -62,7 +64,17 @@ export function WalkthroughScreen({
   const steps = walk.steps
   const open = session.status === "pending"
   const { files, tokens } = useWalkthroughFiles(engine, session.id, walk)
-  const assets = useWalkthroughAssets(engine, session.id, walk)
+  const pictures = useWalkthroughAssets(engine, session.id, walk)
+  // v0.25.0: each HTML step's page URL rides beside the pictures (pageSlot).
+  const mode = useTheme().palette.mode
+  const assets = useMemo(() => {
+    const all = new Map(pictures)
+    for (const s of walk.steps) {
+      const url = pageUrl(engine.baseUrl, engine.repoPath(), session.id, s, mode)
+      if (url) all.set(pageSlot(s.id), url)
+    }
+    return all
+  }, [pictures, walk.steps, engine, session.id, mode])
   const questions = useMemo(() => questionsByStep(session.comments), [session.comments])
   const [hot, setHot] = useState<number | null>(null)
   const [asking, setAsking] = useState<string | null>(null)
