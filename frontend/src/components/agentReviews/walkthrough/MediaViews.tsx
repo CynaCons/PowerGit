@@ -2,13 +2,16 @@ import Box from "@mui/material/Box"
 import Typography from "@mui/material/Typography"
 import { useTheme } from "@mui/material/styles"
 import type { WalkthroughStep } from "../../../engine"
-import { htmlDocument } from "./mediaModel"
+import { htmlDocument, PAGE_SANDBOX } from "./mediaModel"
 
 // v0.23.1, owner: "can we also enable agents to embed HTML or images in the
 // walkthrough?" A picture the agent chose, or a static page it wrote. The
 // page runs in an iframe sandbox with no permissions (no scripts, no forms,
 // no navigation, an opaque origin) under its own CSP with no network, so it
 // can draw but cannot reach the app, the engine or the internet.
+// v0.25.0: the sandbox allows the page's own scripts (a canvas, an animation)
+// and nothing more: still an opaque origin, still no network. With an engine
+// the frame loads the page from its page route (`src`).
 
 function Caption({ text }: { text: string | null | undefined }) {
   if (!text) return null
@@ -56,7 +59,7 @@ export function ImageView({ step, src, fill }: { step: WalkthroughStep; src: str
 }
 
 /** A step's page: on the stage it fills it, in the notebook it takes the agent's height. */
-export function HtmlView({ step, fill }: { step: WalkthroughStep; fill?: boolean }) {
+export function HtmlView({ step, src, fill }: { step: WalkthroughStep; src?: string | null; fill?: boolean }) {
   const mode = useTheme().palette.mode
   const html = step.html
   if (!html) return null
@@ -68,9 +71,9 @@ export function HtmlView({ step, fill }: { step: WalkthroughStep; fill?: boolean
       <Box
         component="iframe"
         title={html.caption ?? step.title}
-        sandbox=""
+        sandbox={PAGE_SANDBOX}
         referrerPolicy="no-referrer"
-        srcDoc={htmlDocument(html.html, mode)}
+        {...(src ? { src } : { srcDoc: htmlDocument(html.html, mode) })}
         sx={{
           width: "100%",
           height: fill ? undefined : (html.height ?? 420),

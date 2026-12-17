@@ -716,7 +716,7 @@ repo.MapGet("/agent-reviews/{sid}", (string sid, GitHost git) =>
         AgentReviewDto? session = git.GetAgentReview(sid);
         // v0.22.0: a branch plan reads with what moved and what has run.
         // v0.23.0: a walkthrough reads with each step's drift against HEAD.
-        return session is null ? Results.Json(new ErrorResponse("agent review session not found"), statusCode: 404) : Results.Ok(git.WithWalkthroughState(git.WithBranchPlanState(session)));
+        return session is null ? Results.Json(new ErrorResponse("agent review session not found"), statusCode: 404) : Results.Ok(WalkthroughPages.WithKeys(git.WithWalkthroughState(git.WithBranchPlanState(session)), engineToken));
     }
     catch (InvalidOperationException ex) { return Results.Json(new ErrorResponse(ex.Message), statusCode: 400); }
 });
@@ -881,6 +881,23 @@ repo.MapGet("/walkthroughs/{sid}/assets/{name}", (string sid, string name, GitHo
         return Results.File(asset.Path, asset.Type);
     }
     catch (KeyNotFoundException ex) { return Results.Json(new ErrorResponse(ex.Message), statusCode: 404); }
+});
+
+// v0.25.0: an HTML step's page, for a sandboxed frame (WalkthroughPages.cs).
+// The token gate lets this path through; the key opens this one page only.
+repo.MapGet("/walkthroughs/{sid}/pages/{step}", (string sid, string step, string? key, string? mode, GitHost git, HttpContext ctx) =>
+{
+    try
+    {
+        string? html = GitHost.WalkthroughOf(git.GetAgentReview(sid) ?? throw new KeyNotFoundException())?.Steps.FirstOrDefault(s => s.Id == step)?.Html?.Html;
+        if (html is null || !WalkthroughPages.Matches(engineToken, sid, step, html, key)) return Results.NotFound();
+        ctx.Response.Headers["Content-Security-Policy"] = WalkthroughPages.Csp;
+        ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+        ctx.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        return Results.Content(WalkthroughPages.Document(html, mode ?? "light"), "text/html; charset=utf-8");
+    }
+    catch (KeyNotFoundException) { return Results.NotFound(); }
 });
 
 repo.MapGet("/board/status", (GitHost git) => Results.Ok(git.BoardStatus()));

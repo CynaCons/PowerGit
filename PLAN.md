@@ -1275,13 +1275,24 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Release v0.24.0. [agent: claude]
 - [ ] Owner ticks: walkthroughs and reviews feel fast. [agent: claude]
 
-### v0.24.1 — Resizable branch tree, stronger light-mode contrast (current) (ACTIVE)
+### v0.24.1 — Resizable branch tree, stronger light-mode contrast
 **Goal:** Owner (2026-12-15): "left side panel is not resizable in the tree view. Also I think contrast in light mode should be improved".
 - [x] Branch tree card resizes from its right edge; double-click resets; width remembered. [agent: claude]
 - [x] Light tokens: deeper desk, darker hairlines, meta/disabled text, chips, file letters and gutter at AA. [agent: claude]
 - [x] Gate: unit (light contrast floors), lint, shell/desk/split/diff/walkthrough e2e, light look. [agent: claude]
 - [x] Release v0.24.1. [agent: claude]
 - [ ] Owner ticks: the tree panel resizes and light mode reads clearly. [agent: claude]
+
+## v0.25 — Walkthroughs show changes and live pages
+
+### v0.25.0 — Walkthroughs: diff steps and live HTML canvases (current) (ACTIVE)
+**Goal:** Owner (2026-12-17): "for walkthrough we should also support normal diff views on the right side. Any sort of HTML canvas would be good too."
+- [x] Engine + MCP: diff steps (git diff of one file, from/to/context) and html pages from html/file/path. [agent: claude]
+- [x] Engine page route for html steps: scripts in a sandbox, no network, HMAC key instead of the token. [agent: claude]
+- [x] Reader: diff view on the stage and in the notebook; live canvas frames (allow-scripts, opaque origin). [agent: claude]
+- [x] Gate: engine suite, unit, lint, walkthrough + shell e2e, light and dark look. [agent: claude]
+- [x] Release v0.25.0. [agent: claude]
+- [ ] Owner ticks: walkthroughs show diffs and live canvases. [agent: claude]
 
 ## Backlog
 - Drop leftover 2021 origin branches
