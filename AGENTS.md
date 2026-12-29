@@ -247,3 +247,15 @@ what is still open, which memory files you added or updated.
   the engine hosts an MCP server on a private per-user pipe and
   `powergit mcp` is the stdio shim agents launch. docs/agents/mcp-agent-review.md,
   docs/agents/memories/agent-review-sessions.md, mcp-host.md, mcp-shim.md.
+
+## MCP Registry
+
+`.github/workflows/mcp-registry.yml` runs after every release. It packs the MCP server as `powergit.mcpb`
+(`mcpb/`), starts it from the bundle to check that it answers, attaches it to the GitHub Release and
+lists that version on the [MCP Registry](https://registry.modelcontextprotocol.io) as
+`io.github.CynaCons/powergit`. No npm or PyPI account is involved. `server.json` holds the name, title and
+description; the workflow fills in the version, the bundle's URL and its SHA-256.
+
+For a release that exists already, run the workflow by hand with its tag. `publish=false` only builds
+and tests. A registry version can't be changed once published: fix a mistake with a new version.
+`mcpb/bundle.mjs` is the same file in every Power tools repository.

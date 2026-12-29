@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "powergit",
+  "display_name": "PowerGit",
+  "version": "0.0.0",
+  "description": "Code review, guided walkthroughs and branch plans in PowerGit, the Git client for agent work",
+  "long_description": "PowerGit is a desktop Git client built for reviewing what coding agents did. This server connects your agent to the running app, so install PowerGit first (Windows or Linux) from https://github.com/CynaCons/PowerGit/releases/latest and keep it open.",
+  "author": {
+    "name": "CynaCons",
+    "url": "https://github.com/CynaCons"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CynaCons/PowerGit"
+  },
+  "homepage": "https://cynacons.github.io/PowerGit/",
+  "documentation": "https://github.com/CynaCons/PowerGit#readme",
+  "support": "https://github.com/CynaCons/PowerGit/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "bridge.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/bridge.mjs"
+      ]
+    }
+  },
+  "tools_generated": true,
+  "license": "GPL-3.0",
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20"
+    }
+  }
+}
