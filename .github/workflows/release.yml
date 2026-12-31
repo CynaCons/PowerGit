@@ -187,3 +187,13 @@ jobs:
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           files: latest.json
+
+  # The MCP server as a bundle on this release, listed on the MCP Registry.
+  mcp-registry:
+    needs: [version, manifest]
+    permissions:
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/mcp-registry.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
