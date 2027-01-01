@@ -1294,6 +1294,12 @@ Released as v0.20.3 on 2026-09-22 with the owner tick above still open, at the o
 - [x] Release v0.25.0. [agent: claude]
 - [ ] Owner ticks: walkthroughs show diffs and live canvases. [agent: claude]
 
+### v0.25.1 — A title that says what it does
+**Goal:** Owner request 2026-12-31: the tool names drown in gaming results when people search. The name stays; every title now says what the tool does, and the family is called "Power Tools for AI agents".
+- [x] "PowerGit: a git client to review what your AI agents did" on the site, in the README and as the MCP Registry title [agent: claude-opus-5-6]
+- [x] "Power Tools for AI agents" in the family bar, section, footer and diagram (`website/public/family/`, same copy in all nine repos) [agent: claude-opus-5-6]
+- [x] Release v0.25.1; no change to how the tool works [agent: claude-opus-5-6]
+
 ## Backlog
 - Drop leftover 2021 origin branches
 - Component/UI test coverage: stash flow, gitignore preview dialog, commit-dialog multi-select semantics, remote config dialog, blob viewer content
